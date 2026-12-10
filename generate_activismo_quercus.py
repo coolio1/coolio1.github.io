@@ -262,7 +262,7 @@ for theme in THEME_ORDER:
 
 # --- Pages sections (Ecografia, Barrinha, Rio Tinto) ---
 # Barrinha: exclude the 2 huge broken reports (>20k), use PDF instead
-BARRINHA_PDF = "pdfs/Voluntariado/Quercus/Barrinha de Esmoriz, por uma boa causa.pdf"
+BARRINHA_PDF = "https://portoverde.pt/50espacos/media/barrinha-de-esmoriz-e-lagoa-de-paramos-belp/Barrinha_de_Esmoriz_-_por_uma_boa_causa.pdf"
 BARRINHA_EXCLUDE_TITLES = {"A - CARACTERIZAÇÃO GEOGRÁFICA", "por uma boa causa"}
 # Also exclude index-like pages (Poster, Mapas, Relatório)
 BARRINHA_EXCLUDE_KEYWORDS = {"Poster", "Mapas", "Relatório"}
