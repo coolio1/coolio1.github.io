@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 ONEDRIVE = Path(r"C:\Users\quent\OneDrive\Arquivo\Ambiente")
-DEST = Path(r"C:\Users\quent\Downloads\Claude\CV\img\activismo")
+DEST = Path(r"C:\Users\quent\OneDrive\Claude\CV\img\activismo")
 
 IMAGES = {
     "parque-cidade": [

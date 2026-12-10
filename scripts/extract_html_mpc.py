@@ -17,7 +17,7 @@ import tempfile
 from html import unescape
 
 BASE_DIR = r"C:\Users\quent\OneDrive\Arquivo\Ambiente\Parque Cidade"
-DATA_DIR = r"C:\Users\quent\Downloads\Claude\CV\data"
+DATA_DIR = r"C:\Users\quent\OneDrive\Claude\CV\data"
 
 KEEP_TAGS = {
     "b",
