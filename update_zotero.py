@@ -441,7 +441,7 @@ def main():
 
     conn.commit()
     print("\n✓ Base de dados actualizada com sucesso!")
-    print("  Backup em: C:\\Users\\quent\\Zotero\\zotero.sqlite.backup_claude_*")
+    print("  Backup em: ~\\Zotero\\zotero.sqlite.backup_claude_*")
     conn.close()
 
 
