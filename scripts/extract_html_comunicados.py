@@ -9,8 +9,8 @@ import re
 import os
 from html import unescape
 
-BASE_DIR = r"C:\Users\quent\OneDrive\Arquivo\Ambiente\Quercus"
-DATA_DIR = r"C:\Users\quent\OneDrive\Claude\CV\data"
+BASE_DIR = os.path.expanduser(r"~\OneDrive\Arquivo\Ambiente\Quercus")
+DATA_DIR = os.path.expanduser(r"~\OneDrive\Claude\CV\data")
 
 # Tags to preserve (content formatting)
 KEEP_TAGS = {

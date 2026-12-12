@@ -6,8 +6,8 @@ import time
 import subprocess
 import winreg
 
-SRC_ROOT = r"C:\Users\quent\OneDrive\Arquivo\Ambiente\Quercus"
-DST_ROOT = r"C:\Users\quent\OneDrive\Claude\CV\pdfs\Voluntariado\Quercus"
+SRC_ROOT = os.path.expanduser(r"~\OneDrive\Arquivo\Ambiente\Quercus")
+DST_ROOT = os.path.expanduser(r"~\OneDrive\Claude\CV\pdfs\Voluntariado\Quercus")
 
 EXCLUDE_BASENAMES = {
     "Cont_Int_Quercus2.doc",  # contact list

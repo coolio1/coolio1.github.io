@@ -4,8 +4,8 @@ import os
 import json
 import re
 
-SITE = r"C:\Users\quent\OneDrive\Claude\CV"
-EXPORT = r"C:\Users\quent\Zotero\export.json"
+SITE = os.path.expanduser(r"~\OneDrive\Claude\CV")
+EXPORT = os.path.expanduser(r"~\Zotero\export.json")
 PDFS_DIR = os.path.join(SITE, "pdfs")
 COVERS_DIR = os.path.join(SITE, "covers")
 

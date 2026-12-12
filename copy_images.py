@@ -3,11 +3,12 @@ Copia imagens seleccionadas do OneDrive para img/activismo/ no repo.
 Uso: python copy_images.py
 """
 
+import os
 import shutil
 from pathlib import Path
 
-ONEDRIVE = Path(r"C:\Users\quent\OneDrive\Arquivo\Ambiente")
-DEST = Path(r"C:\Users\quent\OneDrive\Claude\CV\img\activismo")
+ONEDRIVE = Path(os.path.expanduser(r"~\OneDrive\Arquivo\Ambiente"))
+DEST = Path(os.path.expanduser(r"~\OneDrive\Claude\CV\img\activismo"))
 
 IMAGES = {
     "parque-cidade": [

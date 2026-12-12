@@ -7,9 +7,9 @@ import pythoncom
 import tempfile
 import subprocess
 
-src_comunicados = r'C:\Users\quent\OneDrive\Arquivo\Ambiente\Parque Cidade\Comunicados'
-src_root = r'C:\Users\quent\OneDrive\Arquivo\Ambiente\Parque Cidade'
-dst_dir = r'C:\Users\quent\OneDrive\Claude\CV\pdfs\Voluntariado\Parque da Cidade'
+src_comunicados = os.path.expanduser(r'~\OneDrive\Arquivo\Ambiente\Parque Cidade\Comunicados')
+src_root = os.path.expanduser(r'~\OneDrive\Arquivo\Ambiente\Parque Cidade')
+dst_dir = os.path.expanduser(r'~\OneDrive\Claude\CV\pdfs\Voluntariado\Parque da Cidade')
 
 os.makedirs(dst_dir, exist_ok=True)
 

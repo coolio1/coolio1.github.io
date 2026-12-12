@@ -108,8 +108,8 @@ def save_json(data, output_path):
 
 # ── Paths ────────────────────────────────────────────────────────────
 
-BASE = r"C:\Users\quent\OneDrive\Arquivo\Ambiente"
-OUT = r"C:\Users\quent\OneDrive\Claude\CV\data"
+BASE = os.path.expanduser(r"~\OneDrive\Arquivo\Ambiente")
+OUT = os.path.expanduser(r"~\OneDrive\Claude\CV\data")
 
 # ── Main ─────────────────────────────────────────────────────────────
 

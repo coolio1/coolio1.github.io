@@ -4,9 +4,10 @@ Executa operações sobre zotero.sqlite.
 IMPORTANTE: Zotero deve estar FECHADO ao executar este script.
 """
 
+import os
 import sqlite3
 
-DB_PATH = r"C:\Users\quent\Zotero\zotero.sqlite"
+DB_PATH = os.path.expanduser(r"~\Zotero\zotero.sqlite")
 
 # Field IDs (from Zotero schema)
 FIELD = {

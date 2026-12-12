@@ -9,7 +9,7 @@ from collections import defaultdict
 
 sys.stdout = open(sys.stdout.fileno(), mode="w", encoding="utf-8", closefd=False)
 
-SITE = r"C:\Users\quent\OneDrive\Claude\CV"
+SITE = os.path.expanduser(r"~\OneDrive\Claude\CV")
 
 with open(
     os.path.join(SITE, "data", "quercus_comunicados_html.json"), "r", encoding="utf-8"
