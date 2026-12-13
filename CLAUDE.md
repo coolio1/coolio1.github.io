@@ -1,5 +1,7 @@
 # CV
 
+**Plano (MUST, único): ler `C:\Users\quent\Obsidian\Nuno\Claude\CV Plano.md` no início da sessão; actualizá-lo (e o campo `revisto`) a cada marco, no mesmo passo; ≤80 linhas; nunca criar outro plano.**
+
 Site estático (Jekyll / GitHub Pages): CV, escritos e activismo. Publicado em **coolio1.github.io** (repo público `coolio1/coolio1.github.io`). Comandos Jekyll: skill `/jekyll`; `baseurl` vazio.
 
 ## Dados e geradores
