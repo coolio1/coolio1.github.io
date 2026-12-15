@@ -6,3 +6,10 @@ __pycache__/
 .env
 .secrets.baseline
 .mcp.json
+
+# Internos: nunca publicados (o .nojekyll desliga o exclude do Jekyll). Revisao de seguranca 2026-12-15
+/data/
+/scripts/
+/*.py
+/CLAUDE.md
+/requirements.txt
