@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árvore da família Quental</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="marca"><span class="brasao">❦</span><div><h1>Família Quental</h1><small id="contagem"></small></div></div>
+  <nav id="abas">
+    <button data-v="arvore" class="on">Árvore</button>
+    <button data-v="pessoas">Pessoas</button>
+    <button data-v="mapa">Mapa</button>
+    <button data-v="tempo">Cronologia</button>
+    <button data-v="stats">Estatísticas</button>
+    <button data-v="notas">Fontes e lacunas</button>
+  </nav>
+  <div class="ferr">
+    <input id="busca" type="search" placeholder="Procurar uma pessoa…" autocomplete="off">
+    <ul id="sugestoes" hidden></ul>
+    <label style="display:none" class="chk" title="Datas, locais e fotos de pessoas que podem estar vivas ficam ocultos por defeito"><input type="checkbox" id="vivos"> Mostrar vivos</label>
+    <button id="tema" title="Claro / escuro">◐</button>
+  </div>
+</header>
+<main>
+  <section id="v-arvore" class="vista on">
+    <div class="controlos">
+      <label>Ascendentes <select id="gAsc"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+      <label>Descendentes <select id="gDesc"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <button id="zmais">+</button><button id="zmenos">−</button><button id="ajustar">Ajustar</button><button id="eu">Início</button>
+    </div>
+    <svg id="tela" aria-label="Árvore genealógica"></svg>
+  </section>
+  <section id="v-pessoas" class="vista"><div class="conteudo"><div class="barra"><input id="filtro" type="search" placeholder="Filtrar por nome, apelido ou local…"><select id="ordem"><option value="n">Nome</option><option value="b">Ano de nascimento</option></select><label style="display:none" class="chk"><input type="checkbox" id="soFotos"> Só com fotos</label></div><div id="lista" class="grelha"></div></div></section>
+  <section id="v-mapa" class="vista"><div id="mapa"></div></section>
+  <section id="v-tempo" class="vista"><div class="conteudo" id="tempo"></div></section>
+  <section id="v-stats" class="vista"><div class="conteudo" id="stats"></div></section>
+  <section id="v-notas" class="vista"><div class="conteudo" id="notas"></div></section>
+  <aside id="ficha" hidden></aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
