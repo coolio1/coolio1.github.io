@@ -230,8 +230,8 @@ function mudarVista(v) {
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
 $("#vivos").onchange = e => { state.vivos = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
-$("#tema").onclick = () => { document.body.classList.toggle("escuro"); localStorage.setItem("tema", document.body.classList.contains("escuro") ? "e" : "c"); };
-if (localStorage.getItem("tema") === "e" || (!localStorage.getItem("tema") && matchMedia("(prefers-color-scheme: dark)").matches)) document.body.classList.add("escuro");
+$("#tema").onclick = () => { document.body.classList.toggle("escuro"); document.body.classList.toggle("t5", !document.body.classList.contains("escuro")); localStorage.setItem("tema", document.body.classList.contains("escuro") ? "e" : "c"); };
+if (localStorage.getItem("tema") === "e") document.body.classList.add("escuro"); else document.body.classList.add("t5");
 const sem = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 $("#busca").oninput = e => {
   const q = sem(e.target.value.trim()), u = $("#sugestoes"); if (q.length < 2) { u.hidden = true; return; }
@@ -246,6 +246,8 @@ $("#contagem").textContent = `${P.length} pessoas · ${P.filter(p => p.f.length)
 state.foco = EU;
 const hash = location.hash.slice(1).split(","), vistas = ["arvore", "pessoas", "mapa", "tempo", "stats", "notas"];
 if (hash.includes("claro")) document.body.classList.remove("escuro");
+for (const t of ["t1","t2","t3","t4","t5"]) if (hash.includes(t)) { document.body.classList.remove("escuro","t5"); document.body.classList.add(t); }
+if (hash.includes("escuro")) document.body.classList.remove("t5");
 if (hash.includes("escuro")) document.body.classList.add("escuro");
 if (hash.includes("vivos")) { state.vivos = true; $("#vivos").checked = true; }
 if (hash.includes("ficha")) ficha(EU);
