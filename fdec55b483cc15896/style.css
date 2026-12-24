@@ -201,3 +201,7 @@ body.t4 header label,body.t5 header label{color:#ffffffd0}
 #rioDica{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:9px 18px;border-radius:999px;font-size:13px;max-width:calc(100% - 28px);text-align:center;box-shadow:var(--sombra);transition:opacity .6s,transform .6s;pointer-events:none}
 #rioDica.fora{opacity:0;transform:translate(-50%,-8px)}
 @media(max-width:760px){#v-rio .controlos{top:70px}#rioLeg{font-size:11px;padding:6px 10px}#rioDica{top:150px}}
+
+.pessoal{color:var(--suave);font-size:13.5px;text-decoration:none;white-space:nowrap;padding:6px 4px}.pessoal:hover{color:var(--tinta);text-decoration:underline}
+@media(max-width:1180px){.pessoal{display:none}}
+body.t4 .pessoal,body.t5 .pessoal{color:#ffffffc4}body.t4 .pessoal:hover,body.t5 .pessoal:hover{color:#fff}

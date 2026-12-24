@@ -246,7 +246,7 @@ function biblioteca() {
 }
 
 /* ---------- Rio de Vidas: a família como rios de tempo ---------- */
-const RIO = { modo: "linhagem", nos: [], por: new Map(), casais: [], cam: { x0: 1700, ppy: 3, y0: 0 }, hover: null, sel: null, rev: 0, t0: 0, anim: null, imgs: new Map(), w: 0, h: 0, ligado: false, ptr: new Map(), caches: new Map(), raf: 0 };
+const RIO = { modo: "2", nos: [], por: new Map(), casais: [], cam: { x0: 1700, ppy: 3, y0: 0 }, hover: null, sel: null, rev: 0, t0: 0, anim: null, imgs: new Map(), w: 0, h: 0, ligado: false, ptr: new Map(), caches: new Map(), raf: 0 };
 const RIO_RH = 40, RIO_BH = 24, RIO_TOPO = 66, RIO_HOJE = 2026;
 const REGIOES = [
   ["Açores", /ponta gar|vila franca|s\.? ?miguel|ponta delgada|ribeira|a[cç]ores|terceira|faial|lagoa|nordeste|furnas|angra|\bhorta\b|povoa[cç]/i, "#1480b0"],
@@ -277,12 +277,14 @@ function rioRegiao(i, memo) {
 function rioConjunto() {
   const vis = i => P[i] && !oculto(P[i]), S = new Set();
   if (RIO.modo === "todos") { P.forEach(p => vis(p.i) && S.add(p.i)); return S; }
-  const f = state.foco ?? EU, anc = new Set(), des = new Set();
-  const subir = i => { if (anc.has(i)) return; anc.add(i); P[i].p.forEach(subir); };
+  const f = state.foco ?? EU, anc = new Map(), des = new Set(), grau = +RIO.modo;
+  const subir = (i, g) => { if (anc.has(i) && anc.get(i) <= g) return; anc.set(i, g); P[i].p.forEach(q => subir(q, g + 1)); };
   const descer = i => { if (des.has(i)) return; des.add(i); P[i].c.forEach(descer); };
-  subir(f); descer(f);
-  const base = new Set([...anc, ...des]);
-  anc.forEach(i => P[i].c.forEach(c => base.add(c)));
+  subir(f, 0); descer(f);
+  const base = new Set([...anc.keys(), ...des]);
+  /* de cada antepassado, descem os descendentes até ao grau pedido (1 = irmãos e tios, 2 = primos direitos, 3 = primos em 2.º grau) */
+  const baixo = (i, d) => { if (d <= 0) return; P[i].c.forEach(c => { base.add(c); baixo(c, d - 1); }); };
+  anc.forEach((g, i) => { if (g >= 1) baixo(i, Math.min(g, grau)); });
   [...base].forEach(i => P[i].u.forEach(s => base.add(s)));
   base.forEach(i => vis(i) && S.add(i));
   return S;
