@@ -27,7 +27,7 @@ const apelido = p => { const t = (p.n || "").split(/\s+/).filter(w => w.length >
 function lk(i) { return `<span class="lk" data-p="${i}">${esc(nome(P[i]))}</span>`; }
 function linha(rot, v) { return v ? `<div class="dado"><i>${rot}</i><span>${v}</span></div>` : ""; }
 function evtxt(e) { return e ? [e.d, e.l].filter(Boolean).map(esc).join(" · ") : ""; }
-const TIPO = { RESI: "Residência", CHR: "Baptismo", OCCU: "Ocupação", BURI: "Sepultura", EVEN: "Evento", EDUC: "Educação", RELI: "Religião", EMIG: "Emigração" };
+const TIPO = { RESI: "Residência", CHR: "Baptismo", OCCU: "Ocupação", BURI: "Sepultura", EVEN: "Evento", EDUC: "Educação", RELI: "Religião", EMIG: "Emigração", EPIS: "Episódio" };
 function ficha(i) {
   const p = P[i], a = $("#ficha"), oc = oculto(p);
   let h = `<button class="fechar" title="Fechar">×</button>`;
