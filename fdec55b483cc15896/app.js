@@ -7,7 +7,12 @@ const NS = "http://www.w3.org/2000/svg";
 const sv = (t, a = {}) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
 const state = { foco: null, vivos: false, vista: "rio" };
 
-const nome = p => p.n || "(sem nome)";
+function rotulo(p) {
+  const pa = p.p.map(i => P[i]).find(q => q && q.n); if (pa) return (p.s === "F" ? "Filha" : p.s === "M" ? "Filho" : "Filho(a)") + " de " + pa.n;
+  const co = p.u.map(i => P[i]).find(q => q && q.n); if (co) return (p.s === "F" ? "Esposa" : p.s === "M" ? "Marido" : "Cônjuge") + " de " + co.n;
+  return "(sem nome)";
+}
+const nome = p => p.n || rotulo(p);
 const oculto = p => p.v && !state.vivos;
 const ano = e => (e && e.y) || null;
 function anos(p) {
@@ -23,6 +28,46 @@ const classe = p => p.s === "M" ? "m" : p.s === "F" ? "f" : "x";
 const foto = p => (!oculto(p) && p.f.length) ? p.f[0][0] : null;
 const apelido = p => { const t = (p.n || "").split(/\s+/).filter(w => w.length > 2 && !/^(de|da|do|dos|das|e)$/i.test(w)); return t.length ? t[t.length - 1] : ""; };
 
+/* ---------- relação de parentesco com os pais de Nuno ---------- */
+function ascend(i) { const m = new Map([[i, 0]]); let f = [i]; for (let g = 1; f.length && g < 16; g++) { const n = []; f.forEach(x => P[x].p.forEach(q => { if (!m.has(q)) { m.set(q, g); n.push(q); } })); f = n; } return m; }
+const ORD = ["", "", "", "bis", "tris", "tetra", "penta"];
+function termo(da, db, s, meio) {
+  const F = s === "F", mf = (m, f) => F ? f : m;
+  if (da === 0 && db === 0) return "a mesma pessoa";
+  if (da === 0) return db === 1 ? mf("pai", "mãe") : db === 2 ? mf("avô", "avó") : db <= 6 ? ORD[db] + mf("avô", "avó") : `antepassado (${db}.ª geração acima)`;
+  if (db === 0) return da === 1 ? mf("filho", "filha") : da === 2 ? mf("neto", "neta") : da <= 6 ? ORD[da] + mf("neto", "neta") : `descendente (${da}.ª geração abaixo)`;
+  if (da === 1 && db === 1) return (meio ? "meio-" : "") + mf("irmão", "irmã");
+  if (da === 1) return db === 2 ? mf("tio", "tia") : mf("tio", "tia") + "-" + (db === 3 ? "" : ORD[db - 1]) + mf("avô", "avó");
+  if (db === 1) return da === 2 ? mf("sobrinho", "sobrinha") : mf("sobrinho", "sobrinha") + "-" + (da === 3 ? "" : ORD[da - 1]) + mf("neto", "neta");
+  const g = Math.min(da, db) - 1, d = Math.abs(da - db), b = mf("primo", "prima");
+  return b + (g === 1 ? (F ? " direita" : " direito") : ` em ${g}.º grau`) + (d ? ` (afastado ${d} ${d === 1 ? "geração" : "gerações"})` : "");
+}
+function relacao(a, b) {
+  if (a === b) return "é a própria pessoa";
+  const A = ascend(a), B = ascend(b); let melhor = null;
+  A.forEach((da, x) => { if (B.has(x)) { const db = B.get(x); if (!melhor || da + db < melhor[0] + melhor[1]) melhor = [da, db, x]; } });
+  if (melhor) {
+    const [da, db] = melhor; let meio = false;
+    if (da === 1 && db === 1) { const comuns = [...A.keys()].filter(x => B.has(x) && A.get(x) === 1).length; meio = comuns < 2; }
+    return termo(da, db, P[a].s, meio);
+  }
+  for (const c of P[a].u) { const r = relacaoSangue(c, b); if (r) return `${P[a].s === "F" ? "mulher" : "marido"} de ${nome(P[c])} (${r} de ${nome(P[b])})`; }
+  for (const c of P[b].u) { const r = relacaoSangue(a, c); if (r) return `${r} de ${nome(P[c])}, cônjuge de ${nome(P[b])}`; }
+  return null;
+}
+function relacaoSangue(a, b) {
+  const A = ascend(a), B = ascend(b); let m = null;
+  A.forEach((da, x) => { if (B.has(x)) { const db = B.get(x); if (!m || da + db < m[0] + m[1]) m = [da, db]; } });
+  return m ? termo(m[0], m[1], P[a].s, false) : null;
+}
+const PAIS_REF = () => [P.find(p => /^lu[ií]s alberto pacheco quental/i.test(p.n)), P.find(p => /^rita maria e silva de oliveira ferreira/i.test(p.n))].filter(Boolean);
+function htmlRelacao(i) {
+  const refs = PAIS_REF().filter(r => r.i !== i), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  let l = refs.map(r => { const t = relacaoSangue(i, r.i); return t ? `<div><b>${esc(cap(t))}</b> de ${esc(nome(r))}</div>` : null; }).filter(Boolean);
+  if (!l.length && refs.length) { const t = relacao(i, refs[0].i); l = [t ? `<div><b>${esc(cap(t))}</b></div>` : `<div class="nenhuma">Sem parentesco conhecido com ${esc(refs.map(nome).join(" nem com "))}</div>`]; }
+  return l.length ? `<div class="relacao"><i>Relação com os pais de Nuno</i>${l.join("")}</div>` : "";
+}
+
 /* ---------- ficha ---------- */
 function lk(i) { return `<span class="lk" data-p="${i}">${esc(nome(P[i]))}</span>`; }
 function linha(rot, v) { return v ? `<div class="dado"><i>${rot}</i><span>${v}</span></div>` : ""; }
@@ -34,6 +79,7 @@ function ficha(i) {
   const f = foto(p);
   h += f ? `<img class="retrato" src="fotos/${f}" alt="">` : `<div class="semfoto">${inicial(p)}</div>`;
   h += `<h2>${esc(nome(p))}</h2><div class="vida">${anos(p) || (oc ? "Pessoa possivelmente viva" : "")}</div>`;
+  h += htmlRelacao(i);
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
