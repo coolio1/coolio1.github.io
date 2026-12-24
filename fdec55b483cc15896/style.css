@@ -181,3 +181,23 @@ body.t4 header label,body.t5 header label{color:#ffffffd0}
 .leitor .barra{display:flex;gap:12px;align-items:center;padding:8px 14px;color:#fff;flex-wrap:wrap}.leitor .barra b{flex:1;min-width:200px}
 .leitor iframe{flex:1;border:0;background:#fff}
 .doc small{color:var(--suave,#666)}
+
+/* ---- Rio de Vidas ---- */
+#rioTela{position:absolute;inset:0;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--acento) 14%,transparent),transparent 55%),radial-gradient(ellipse at 95% 100%,color-mix(in srgb,var(--realce) 12%,transparent),transparent 55%),var(--fundo)}
+#v-rio .controlos{top:74px}
+#v-rio .foco{font:600 17px var(--ft-d);color:var(--acento);margin:0 8px 0 2px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rioLeg{position:absolute;left:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;max-width:calc(100% - 28px);background:color-mix(in srgb,var(--papel) 94%,transparent);border:1px solid var(--linha);border-radius:14px;padding:8px 14px;font-size:12.5px;color:var(--suave);box-shadow:var(--sombra-s);pointer-events:none}
+#rioLeg b{color:var(--tinta);font-weight:600}
+#rioLeg span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#rioLeg i{width:22px;height:10px;border-radius:5px;display:inline-block}
+#rioLeg i.rajado{background:repeating-linear-gradient(135deg,var(--suave) 0 3px,transparent 3px 6px)}
+#rioLeg i.anel{width:11px;height:11px;border-radius:50%;border:2px solid var(--ocre);background:var(--papel)}
+#rioTip{position:absolute;z-index:6;display:flex;gap:12px;align-items:center;width:max-content;max-width:320px;background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:10px 14px 10px 10px;box-shadow:var(--sombra);pointer-events:none}
+#rioTip[hidden]{display:none}
+#rioTip img,#rioTip .ini{width:54px;height:54px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font:600 26px var(--ft-d)}
+#rioTip b{display:block;font:700 18px/1.15 var(--ft-d)}
+#rioTip span{display:block;font-size:13px;color:var(--suave)}
+#rioTip em{display:block;font-size:11.5px;color:var(--acento);margin-top:4px;font-style:normal}
+#rioDica{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:9px 18px;border-radius:999px;font-size:13px;max-width:calc(100% - 28px);text-align:center;box-shadow:var(--sombra);transition:opacity .6s,transform .6s;pointer-events:none}
+#rioDica.fora{opacity:0;transform:translate(-50%,-8px)}
+@media(max-width:760px){#v-rio .controlos{top:70px}#rioLeg{font-size:11px;padding:6px 10px}#rioDica{top:150px}}

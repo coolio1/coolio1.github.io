@@ -7,13 +7,14 @@
 <title>Árvore da família Quental</title>
 <link rel="stylesheet" href="fonts.css?v=18473283">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=f8b55c4b">
+<link rel="stylesheet" href="style.css?v=2c9226cc">
 </head>
 <body>
 <header>
   <div class="marca"><span class="brasao">Q</span><div><h1>Família Quental</h1><small id="contagem"></small></div></div>
   <nav id="abas">
-    <button data-v="arvore" class="on">Árvore</button>
+    <button data-v="rio" class="on">Rio de Vidas</button>
+    <button data-v="arvore">Árvore</button>
     <button data-v="pessoas">Pessoas</button>
     <button data-v="mapa">Mapa</button>
     <button data-v="tempo">Cronologia</button>
@@ -29,7 +30,17 @@
   </div>
 </header>
 <main>
-  <section id="v-arvore" class="vista on">
+  <section id="v-rio" class="vista on">
+    <canvas id="rioTela" aria-label="Rio de Vidas: as vidas da família ao longo do tempo"></canvas>
+    <div class="controlos">
+      <label>Mostrar <select id="rioModo"><option value="linhagem">Linhagem em foco</option><option value="todos">Toda a família</option></select></label>
+      <span id="rioFoco" class="foco"></span>
+      <button id="rioMais" aria-label="Aproximar">+</button><button id="rioMenos" aria-label="Afastar">−</button><button id="rioAjusta">Ajustar</button><button id="rioEu">Início</button>
+    </div>
+    <div id="rioLeg"></div><div id="rioTip" hidden></div>
+    <div id="rioDica">Cada faixa é uma vida. Roda do rato aproxima no tempo · arrasta para mover · clica para abrir · duplo clique segue essa linhagem</div>
+  </section>
+  <section id="v-arvore" class="vista">
     <div class="controlos">
       <label>Ascendentes <select id="gAsc"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
       <label>Descendentes <select id="gDesc"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
@@ -48,7 +59,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=c9c28d45"></script>
+<script src="data.enc.js?v=c134df85"></script>
 <script>
 document.getElementById("cadf").onsubmit = async e => {
   e.preventDefault();
@@ -59,7 +70,7 @@ document.getElementById("cadf").onsubmit = async e => {
     window.CHAVE = k;
     const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
     const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
-    const a = document.createElement("script"); a.src = "app.js?v=23c9d83c"; document.body.appendChild(a);
+    const a = document.createElement("script"); a.src = "app.js?v=becd0b91"; document.body.appendChild(a);
     document.getElementById("cad").remove();
   } catch (x) { er.textContent = "Palavra-passe errada."; }
 };

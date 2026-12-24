@@ -5,7 +5,7 @@ const el = (t, a = {}, h = "") => { const e = document.createElement(t); Object.
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NS = "http://www.w3.org/2000/svg";
 const sv = (t, a = {}) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
-const state = { foco: null, vivos: false, vista: "arvore" };
+const state = { foco: null, vivos: false, vista: "rio" };
 
 const nome = p => p.n || "(sem nome)";
 const oculto = p => p.v && !state.vivos;
@@ -62,7 +62,7 @@ document.addEventListener("click", e => {
   const g = e.target.closest("[data-g]"); if (g) window.open("fotos/" + g.dataset.g, "_blank");
   if (!e.target.closest(".ferr")) $("#sugestoes").hidden = true;
 });
-function irPara(i) { state.foco = i; ficha(i); if (state.vista === "arvore") desenhar(true); }
+function irPara(i) { state.foco = i; ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "rio") rioFoco(); }
 
 /* ---------- árvore ---------- */
 const W = 208, H = 60, COL = 270, ROW = 74;
@@ -245,12 +245,344 @@ function biblioteca() {
   });
 }
 
+/* ---------- Rio de Vidas: a família como rios de tempo ---------- */
+const RIO = { modo: "linhagem", nos: [], por: new Map(), casais: [], cam: { x0: 1700, ppy: 3, y0: 0 }, hover: null, sel: null, rev: 0, t0: 0, anim: null, imgs: new Map(), w: 0, h: 0, ligado: false, ptr: new Map(), caches: new Map(), raf: 0 };
+const RIO_RH = 40, RIO_BH = 24, RIO_TOPO = 66, RIO_HOJE = 2026;
+const REGIOES = [
+  ["Açores", /ponta gar|vila franca|s\.? ?miguel|ponta delgada|ribeira|a[cç]ores|terceira|faial|lagoa|nordeste|furnas|angra|\bhorta\b|povoa[cç]/i, "#1480b0"],
+  ["Madeira", /madeira|funchal/i, "#3b8431"],
+  ["Havai e EUA", /hava[ií]|hawai|honolulu|calif|\be\.?u\.?a\b|\busa\b|united states|massachusetts|new bedford|fall river|maui|oahu|kauai|hilo/i, "#f0a830"],
+  ["Canadá", /canad|toronto|ontario|montreal|quebec|vancouver/i, "#8a5cc2"],
+  ["África", /angola|mo[cç]ambique|cabo verde|guin[eé]|luanda|maputo|lourenço marques|s[aã]o tom[eé]/i, "#a8693a"],
+  ["Continente", /lisboa|porto|almeirim|coimbra|guarda|\bavis\b|alentejo|torres novas|figueir|sobral|maia|caxias|pa[cç]o d|benavila|santar|\bfaro\b|braga|set[uú]bal|leiria|viseu|aveiro|oeiras|cascais|sintra|portugal/i, "#d2503a"]
+];
+const RIO_SEM = ["Sem local", null, "#66737f"];
+const EPOCAS = [
+  [0, "Monarquia constitucional", 1834, 1910], [0, "1.ª República", 1910, 1926], [0, "Ditadura e Estado Novo", 1926, 1974], [0, "Democracia", 1974, 2040],
+  [1, "Guerras Liberais", 1828, 1834], [1, "I Guerra", 1914, 1918], [1, "II Guerra", 1939, 1945], [1, "Guerra Colonial", 1961, 1974]
+];
+const lum = h => { const n = parseInt(h.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+function rioRR(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function rioRegiao(i, memo) {
+  if (memo.has(i)) return memo.get(i);
+  memo.set(i, null);
+  const p = P[i], ts = [p.b && p.b.l, p.d && p.d.l, ...p.ev.map(e => e.l)].filter(Boolean);
+  let r = null;
+  for (const t of ts) { const g = REGIOES.find(x => x[1].test(t)); if (g) { r = g; break; } }
+  if (!r) for (const q of pais2(i)) { r = rioRegiao(q, memo); if (r) break; }
+  memo.set(i, r); return r;
+}
+
+function rioConjunto() {
+  const vis = i => P[i] && !oculto(P[i]), S = new Set();
+  if (RIO.modo === "todos") { P.forEach(p => vis(p.i) && S.add(p.i)); return S; }
+  const f = state.foco ?? EU, anc = new Set(), des = new Set();
+  const subir = i => { if (anc.has(i)) return; anc.add(i); P[i].p.forEach(subir); };
+  const descer = i => { if (des.has(i)) return; des.add(i); P[i].c.forEach(descer); };
+  subir(f); descer(f);
+  const base = new Set([...anc, ...des]);
+  anc.forEach(i => P[i].c.forEach(c => base.add(c)));
+  [...base].forEach(i => P[i].u.forEach(s => base.add(s)));
+  base.forEach(i => vis(i) && S.add(i));
+  return S;
+}
+
+function rioDados() {
+  const S = rioConjunto(), by = new Map(), est = new Set(), IDADE = 28, memo = new Map();
+  S.forEach(i => { const y = ano(P[i].b); if (y) by.set(i, y); });
+  for (let k = 0; k < 40; k++) {
+    let ch = false;
+    S.forEach(i => {
+      if (by.has(i)) return;
+      const p = P[i], c = [];
+      p.p.forEach(q => by.has(q) && c.push(by.get(q) + IDADE));
+      p.c.forEach(q => by.has(q) && c.push(by.get(q) - IDADE));
+      p.u.forEach(q => by.has(q) && c.push(by.get(q)));
+      const m = ano(p.d); if (m) c.push(m - 68);
+      if (c.length) { by.set(i, Math.round(c.reduce((a, b) => a + b) / c.length)); est.add(i); ch = true; }
+    });
+    if (!ch) break;
+  }
+  S.forEach(i => { if (!by.has(i)) { by.set(i, 1900); est.add(i); } });
+  /* ordem das linhas: cada família junta, pela ordem de nascimento */
+  const ord = [], visto = new Set(), porAno = (a, b) => by.get(a) - by.get(b);
+  const visita = i => {
+    if (visto.has(i) || !S.has(i)) return;
+    visto.add(i); ord.push(i);
+    const sp = P[i].u.filter(s => S.has(s) && !visto.has(s)).sort(porAno);
+    sp.forEach(s => { visto.add(s); ord.push(s); });
+    const fil = new Set([...P[i].c, ...sp.flatMap(s => P[s].c)]);
+    [...fil].filter(c => S.has(c)).sort(porAno).forEach(visita);
+  };
+  [...S].filter(i => !P[i].p.some(q => S.has(q))).sort(porAno).forEach(visita);
+  [...S].sort(porAno).forEach(visita);
+  RIO.nos = ord.map((i, row) => {
+    const p = P[i], b = by.get(i), dy = ano(p.d);
+    let e, eEst = false, vivo = false;
+    if (dy) e = dy; else if (p.d) { e = b + 70; eEst = true; } else if (p.v && b > 1915) { vivo = true; e = RIO_HOJE; } else { e = Math.min(b + 72, RIO_HOJE); eEst = true; }
+    if (e <= b) e = b + 1;
+    const reg = rioRegiao(i, memo) || RIO_SEM;
+    return { i, row, b, e, bEst: est.has(i), eEst, vivo, reg, cor: reg[2], txt: lum(reg[2]) > .34 ? "#10202c" : "#ffffff" };
+  });
+  RIO.por = new Map(RIO.nos.map(n => [n.i, n]));
+  RIO.casais = []; const vistos = new Set();
+  S.forEach(a => P[a].u.forEach(b => {
+    if (!S.has(b)) return;
+    const k = a < b ? a + "-" + b : b + "-" + a; if (vistos.has(k)) return; vistos.add(k);
+    const un = (DATA.unioes || []).find(u => (u.a === a && u.b === b) || (u.a === b && u.b === a)); let y = un && un.m && un.m.y;
+    if (!y) { const fs = P[a].c.filter(c => P[b].c.includes(c) && by.has(c)).map(c => by.get(c)); y = fs.length ? Math.min(...fs) - 1 : Math.max(by.get(a), by.get(b)) + 22; }
+    y = Math.max(y, Math.max(by.get(a), by.get(b)) + 15);
+    RIO.casais.push({ a, b, y });
+  }));
+  RIO.caches.clear();
+  const pres = [...new Map(RIO.nos.map(n => [n.reg[0], n.reg])).values()];
+  $("#rioLeg").innerHTML = `<b>Onde viveram</b>` + pres.map(r => `<span><i style="background:${r[2]}"></i>${r[0]}</span>`).join("") + `<span class="sep"><i class="rajado"></i>Data estimada</span><span><i class="anel"></i>Casamento</span>`;
+}
+
+function rioLinhagem(i) {
+  if (RIO.caches.has(i)) return RIO.caches.get(i);
+  const lin = new Set(), subir = j => { if (lin.has(j)) return; lin.add(j); P[j].p.forEach(subir); }, descer = j => { if (lin.has(j) && j !== i) return; lin.add(j); P[j].c.forEach(descer); };
+  subir(i); descer(i); [...lin].forEach(j => P[j].u.forEach(q => lin.add(q)));
+  RIO.caches.set(i, lin); return lin;
+}
+
+/* ---------- medidas e câmara ---------- */
+function rioMede() {
+  const cv = $("#rioTela"), r = $("#v-rio").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  RIO.w = Math.max(1, Math.round(r.width)); RIO.h = Math.max(1, Math.round(r.height));
+  cv.width = RIO.w * dpr; cv.height = RIO.h * dpr; cv.style.width = RIO.w + "px"; cv.style.height = RIO.h + "px";
+}
+function rioLimita() {
+  const c = RIO.cam, maxY = Math.max(0, RIO.nos.length * RIO_RH - (RIO.h - RIO_TOPO) + 60);
+  c.y0 = Math.max(-30, Math.min(maxY, c.y0)); c.ppy = Math.max(.8, Math.min(90, c.ppy));
+}
+function rioAlvoAjuste() {
+  const ns = RIO.nos; if (!ns.length) return { x0: 1800, ppy: 3, y0: 0 };
+  const mn = Math.min(...ns.map(n => n.b)) - 5, mx = Math.max(...ns.map(n => n.e)) + 8, ppy = Math.max(.8, (RIO.w - 60) / (mx - mn));
+  const f = RIO.por.get(state.foco), y0 = f ? f.row * RIO_RH - (RIO.h - RIO_TOPO) / 2 + RIO_RH / 2 : 0;
+  return { x0: mn - 30 / ppy, ppy, y0 };
+}
+function rioAnima(alvo, dur = 700) { RIO.anim = { t0: performance.now(), dur, de: { ...RIO.cam }, para: alvo }; rioPede(); }
+function rioParaPessoa(i) {
+  const n = RIO.por.get(i); if (!n) return;
+  const vida = Math.max(n.e - n.b, 30), ppy = Math.max(3, Math.min(14, RIO.w * .55 / vida));
+  rioAnima({ x0: (n.b + n.e) / 2 - RIO.w / 2 / ppy, ppy, y0: n.row * RIO_RH - (RIO.h - RIO_TOPO) / 2 + RIO_RH / 2 });
+}
+function rioZoom(f, mx) {
+  const c = RIO.cam; mx = mx ?? RIO.w / 2; RIO.anim = null;
+  const ano0 = c.x0 + mx / c.ppy; c.ppy = Math.max(.8, Math.min(90, c.ppy * f)); c.x0 = ano0 - mx / c.ppy; rioLimita(); rioPede();
+}
+function rioPede() { if (!RIO.raf) RIO.raf = requestAnimationFrame(rioQuadro); }
+function rioQuadro(t) {
+  RIO.raf = 0; let mais = false;
+  if (RIO.rev < 1) { RIO.rev = Math.max(0, Math.min(1, (t - RIO.t0) / 1400)); mais = true; }
+  if (RIO.anim) {
+    const a = RIO.anim, k = Math.max(0, Math.min(1, (t - a.t0) / a.dur)), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    ["x0", "ppy", "y0"].forEach(p => RIO.cam[p] = a.de[p] + (a.para[p] - a.de[p]) * e);
+    if (k >= 1) RIO.anim = null; else mais = true;
+  }
+  rioLimita(); rioDesenha(); if (mais) rioPede();
+}
+
+/* ---------- desenho ---------- */
+function rioImg(f) {
+  if (RIO.imgs.has(f)) return RIO.imgs.get(f);
+  const im = new Image(); im.onload = () => rioPede(); im.src = "fotos/" + f; RIO.imgs.set(f, im); return im;
+}
+function rioDesenha() {
+  const cv = $("#rioTela"); if (!cv || !RIO.w) return;
+  const c = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, W = RIO.w, Hh = RIO.h, cam = RIO.cam;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, Hh);
+  const cs = getComputedStyle(document.body), cor = n => cs.getPropertyValue(n).trim();
+  const tinta = cor("--tinta"), suave = cor("--suave"), linha = cor("--linha"), papel = cor("--papel"), ocre = cor("--ocre"), realce = cor("--realce"), ft = cor("--ft-c"), fd = cor("--ft-d");
+  const X = y => (y - cam.x0) * cam.ppy, Y = r => RIO_TOPO + r * RIO_RH - cam.y0 + RIO_RH / 2;
+  const ativo = RIO.hover ?? RIO.sel ?? state.foco, lit = ativo != null && P[ativo] ? rioLinhagem(ativo) : null;
+  const a1 = i => lit && !lit.has(i) ? .3 : 1;
+  /* épocas em faixas suaves, anos e grelha */
+  c.save(); c.beginPath(); c.rect(0, RIO_TOPO, W, Hh - RIO_TOPO); c.clip();
+  EPOCAS.forEach(([l, nm, a, b], k) => { if (l === 0 && k % 2 === 0) { c.fillStyle = tinta; c.globalAlpha = .035; c.fillRect(X(a), RIO_TOPO, X(b) - X(a), Hh); } });
+  c.globalAlpha = 1;
+  const passos = [1, 2, 5, 10, 20, 25, 50, 100], passo = passos.find(s => s * cam.ppy >= 64) || 100, ini = Math.floor(cam.x0 / passo) * passo, fim = cam.x0 + W / cam.ppy;
+  c.strokeStyle = linha; c.lineWidth = 1;
+  for (let y = ini; y <= fim; y += passo) { const x = Math.round(X(y)) + .5; c.globalAlpha = y % (passo * 5) === 0 ? .9 : .5; c.beginPath(); c.moveTo(x, RIO_TOPO); c.lineTo(x, Hh); c.stroke(); }
+  c.globalAlpha = 1;
+  const xh = X(RIO_HOJE); c.setLineDash([3, 5]); c.strokeStyle = ocre; c.lineWidth = 1.4; c.beginPath(); c.moveTo(xh, RIO_TOPO); c.lineTo(xh, Hh); c.stroke(); c.setLineDash([]);
+  /* ligações pais -> filhos */
+  const ns = RIO.nos, vis = n => { const y = Y(n.row); return y > RIO_TOPO - 40 && y < Hh + 40; };
+  c.lineWidth = 1.8; c.lineCap = "round";
+  ns.forEach(n => {
+    P[n.i].p.forEach(q => {
+      const a = RIO.por.get(q); if (!a) return;
+      const ya = Y(a.row), yc = Y(n.row); if ((ya < RIO_TOPO - 40 && yc < RIO_TOPO - 40) || (ya > Hh + 40 && yc > Hh + 40)) return;
+      const x = X(n.b) + (P[q].s === "F" ? 2 : -2); if (x < -20 || x > W + 20) return;
+      const d = yc >= ya ? 1 : -1, r = Math.min(10, Math.abs(yc - ya) / 2);
+      c.globalAlpha = (lit && lit.has(n.i) && lit.has(q)) || !lit ? (Math.abs(n.row - a.row) > 8 ? .32 : .75) : .1; c.strokeStyle = n.cor;
+      c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yc - d * r); c.quadraticCurveTo(x, yc, x + r, yc); c.stroke();
+    });
+  });
+  /* casamentos */
+  c.globalAlpha = 1;
+  RIO.casais.forEach(k => {
+    const a = RIO.por.get(k.a), b = RIO.por.get(k.b); if (!a || !b) return;
+    const x = X(k.y), ya = Y(a.row), yb = Y(b.row); if (x < -20 || x > W + 20 || (ya < -40 && yb < -40) || (ya > Hh + 40 && yb > Hh + 40)) return;
+    c.globalAlpha = (!lit || (lit.has(k.a) && lit.has(k.b))) ? .95 : .2;
+    c.strokeStyle = ocre; c.lineWidth = 2; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb); c.stroke(); c.setLineDash([]);
+    c.fillStyle = papel; c.lineWidth = 2.2; c.beginPath(); c.arc(x, (ya + yb) / 2, 5.5, 0, 7); c.fill(); c.stroke();
+  });
+  c.globalAlpha = 1;
+  /* vidas */
+  const nr = Math.max(1, ns.length);
+  ns.forEach(n => {
+    n.hit = null;
+    if (!vis(n)) return;
+    const y = Y(n.row), x0 = X(n.b), x1 = X(n.e), p = P[n.i];
+    const g = Math.max(0, Math.min(1, RIO.rev * 1.7 - (n.row / nr) * .7)), ease = 1 - Math.pow(1 - g, 3);
+    const w = Math.max(9, (x1 - x0) * ease); if (g <= 0 || x0 > W + 10 || x0 + w < -10) { n.hit = [x0, x0 + w]; return; }
+    const sel = RIO.hover === n.i || RIO.sel === n.i || (state.foco === n.i && RIO.hover == null && RIO.sel == null);
+    c.globalAlpha = a1(n.i);
+    c.save();
+    if (sel) { c.shadowColor = n.cor; c.shadowBlur = 16; }
+    const gr = c.createLinearGradient(x0, 0, x0 + w, 0);
+    gr.addColorStop(0, n.cor); gr.addColorStop(n.eEst || n.vivo ? .55 : 1, n.cor); if (n.eEst || n.vivo) gr.addColorStop(1, n.cor + "55");
+    c.fillStyle = gr; rioRR(c, x0, y - RIO_BH / 2, w, RIO_BH, RIO_BH / 2); c.fill(); c.restore();
+    if (n.bEst) {
+      c.save(); rioRR(c, x0, y - RIO_BH / 2, w, RIO_BH, RIO_BH / 2); c.clip(); c.strokeStyle = n.txt === "#ffffff" ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.18)"; c.lineWidth = 3;
+      for (let s = x0 - RIO_BH; s < x0 + w; s += 9) { c.beginPath(); c.moveTo(s, y + RIO_BH / 2); c.lineTo(s + RIO_BH, y - RIO_BH / 2); c.stroke(); } c.restore();
+    }
+    if (sel) { c.strokeStyle = tinta; c.lineWidth = 2; rioRR(c, x0 - 1, y - RIO_BH / 2 - 1, w + 2, RIO_BH + 2, RIO_BH / 2 + 1); c.stroke(); }
+    if (n.vivo) { c.fillStyle = ocre; c.beginPath(); c.arc(x0 + w + 7, y, 4, 0, 7); c.fill(); }
+    /* fotografia e nome */
+    const f = foto(p), temFoto = f && w > 46; let pad = 12;
+    if (temFoto) {
+      const im = rioImg(f), cx = x0 + 15, r = 15; pad = 36;
+      c.save(); c.beginPath(); c.arc(cx, y, r, 0, 7); c.clip();
+      if (im.complete && im.naturalWidth) { const s = Math.max(2 * r / im.naturalWidth, 2 * r / im.naturalHeight); c.drawImage(im, cx - im.naturalWidth * s / 2, y - im.naturalHeight * s / 2 - r * .15 * 0, im.naturalWidth * s, im.naturalHeight * s); } else { c.fillStyle = papel; c.fillRect(cx - r, y - r, 2 * r, 2 * r); }
+      c.restore(); c.strokeStyle = papel; c.lineWidth = 2.4; c.beginPath(); c.arc(cx, y, r, 0, 7); c.stroke();
+    }
+    const nm = nome(p), pal = nm.split(/\s+/).filter(t => t.length > 2 && !/^(de|da|do|dos|das)$/i.test(t)), opc = [nm, pal.length > 1 ? pal[0] + " " + pal[pal.length - 1] : nm, pal[0] || nm];
+    c.font = `600 13px ${ft}`; c.textBaseline = "middle";
+    const disp = w - pad - 8, ok = opc.find(t => c.measureText(t).width <= disp);
+    let fimTxt = x0 + w;
+    if (ok) {
+      c.fillStyle = n.txt; c.textAlign = "left"; c.fillText(ok, x0 + pad, y + .5);
+      const tw = c.measureText(ok).width, anosT = (n.bEst ? "c. " : "") + n.b + "–" + (n.vivo ? "" : (n.eEst ? "c. " : "") + n.e);
+      c.font = `500 11px ${ft}`; if (disp - tw > c.measureText(anosT).width + 18) { c.globalAlpha *= .78; c.fillText(anosT, x0 + pad + tw + 10, y + .5); c.globalAlpha = a1(n.i); }
+    } else if (x1 < W + 20) {
+      c.fillStyle = tinta; c.textAlign = "left"; const t = opc[1]; c.fillText(t, x0 + w + (n.vivo ? 16 : 8), y + .5); fimTxt = x0 + w + 16 + c.measureText(t).width;
+    }
+    n.hit = [x0, Math.max(fimTxt, x0 + w)];
+    c.globalAlpha = 1;
+  });
+  c.restore();
+  /* eixo do tempo fixo no topo */
+  c.fillStyle = papel; c.globalAlpha = .96; c.fillRect(0, 0, W, RIO_TOPO); c.globalAlpha = 1;
+  c.strokeStyle = linha; c.lineWidth = 1; c.beginPath(); c.moveTo(0, RIO_TOPO - .5); c.lineTo(W, RIO_TOPO - .5); c.stroke();
+  c.fillStyle = suave; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `600 12.5px ${ft}`;
+  for (let y = ini; y <= fim; y += passo) { const x = X(y); if (x > 14 && x < W - 14 && Math.abs(x - xh) > 30) c.fillText(y, x, 14); }
+  c.font = `500 10.5px ${ft}`;
+  EPOCAS.forEach(([l, nm, a, b]) => {
+    const x = Math.max(X(a), -2), xe = Math.min(X(b), W + 2), w = xe - x; if (w < 14 || (w < 70 && c.measureText(nm).width + 10 > w)) return;
+    const yy = l === 0 ? 27 : 45;
+    c.fillStyle = l === 0 ? tinta : realce; c.globalAlpha = l === 0 ? .1 : .2; rioRR(c, x + 1, yy, w - 2, 15, 7.5); c.fill(); c.globalAlpha = 1;
+    if (c.measureText(nm).width + 10 <= w) { c.fillStyle = l === 0 ? suave : realce; c.fillText(nm, x + w / 2, yy + 8); }
+  });
+  c.fillStyle = ocre; c.textAlign = "left"; if (xh > 30 && xh < W) { c.font = `600 11px ${ft}`; c.textAlign = "right"; c.fillText("hoje", xh - 5, 14); }
+  if (!ns.length) { c.fillStyle = suave; c.textAlign = "center"; c.font = `600 22px ${fd}`; c.fillText("Sem pessoas para mostrar. Activa «Mostrar vivos» ou muda a pessoa em foco.", W / 2, Hh / 2); }
+}
+
+/* ---------- interacção ---------- */
+function rioAcha(mx, my) {
+  const c = RIO.cam;
+  for (let k = RIO.nos.length - 1; k >= 0; k--) {
+    const n = RIO.nos[k], y = RIO_TOPO + n.row * RIO_RH - c.y0 + RIO_RH / 2;
+    if (Math.abs(my - y) > RIO_BH / 2 + 3 || my < RIO_TOPO || !n.hit) continue;
+    if (mx >= n.hit[0] - 3 && mx <= n.hit[1] + 3) return n;
+  }
+  return null;
+}
+function rioTip(n, e) {
+  const t = $("#rioTip");
+  if (!n) { t.hidden = true; return; }
+  const p = P[n.i], f = foto(p), viveu = (!n.eEst && !n.bEst && !n.vivo) ? `${n.e - n.b} anos de vida` : "";
+  const onde = p.b && p.b.l ? "Nasceu em " + esc(p.b.l) : "";
+  t.innerHTML = (f ? `<img src="fotos/${f}" alt="">` : `<div class="ini" style="background:${n.cor};color:${n.txt}">${inicial(p)}</div>`) +
+    `<div><b>${esc(nome(p))}</b><span>${esc(anos(p) || ((n.bEst ? "c. " : "") + n.b))}${viveu ? " · " + viveu : ""}</span>${onde ? `<span>${onde}</span>` : ""}${p.o ? `<span>${esc(p.o)}</span>` : ""}<em>Clica para abrir · duplo clique para seguir esta linhagem</em></div>`;
+  t.hidden = false;
+  const r = $("#v-rio").getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+  t.style.left = Math.min(e.clientX - r.left + 16, r.width - tw - 10) + "px";
+  t.style.top = Math.min(Math.max(e.clientY - r.top + 14, RIO_TOPO + 6), r.height - th - 10) + "px";
+}
+function rioLiga() {
+  if (RIO.ligado) return; RIO.ligado = true;
+  const cv = $("#rioTela"); let arrasto = null;
+  cv.addEventListener("wheel", e => {
+    e.preventDefault(); const r = cv.getBoundingClientRect(); RIO.anim = null; $("#rioDica").classList.add("fora");
+    if (e.shiftKey) { RIO.cam.y0 += e.deltaY + e.deltaX; rioLimita(); rioPede(); }
+    else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { RIO.cam.x0 += e.deltaX / RIO.cam.ppy; rioPede(); }
+    else rioZoom(Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0016)), e.clientX - r.left);
+  }, { passive: false });
+  cv.addEventListener("pointerdown", e => {
+    cv.setPointerCapture(e.pointerId); RIO.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); RIO.anim = null; $("#rioDica").classList.add("fora");
+    arrasto = { x: e.clientX, y: e.clientY, x0: RIO.cam.x0, y0: RIO.cam.y0, mexeu: false, d: 0 };
+    if (RIO.ptr.size === 2) { const [a, b] = [...RIO.ptr.values()]; arrasto.d = Math.hypot(a.x - b.x, a.y - b.y); arrasto.ppy = RIO.cam.ppy; arrasto.mexeu = true; }
+  });
+  cv.addEventListener("pointermove", e => {
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (RIO.ptr.has(e.pointerId)) RIO.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (arrasto && RIO.ptr.size === 2 && arrasto.d) {
+      const [a, b] = [...RIO.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mid = (a.x + b.x) / 2 - r.left, ano0 = RIO.cam.x0 + mid / RIO.cam.ppy;
+      RIO.cam.ppy = Math.max(.8, Math.min(90, arrasto.ppy * d / arrasto.d)); RIO.cam.x0 = ano0 - mid / RIO.cam.ppy; rioPede(); return;
+    }
+    if (arrasto && RIO.ptr.size === 1 && e.buttons) {
+      const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) arrasto.mexeu = true;
+      if (arrasto.mexeu) { RIO.cam.x0 = arrasto.x0 - dx / RIO.cam.ppy; RIO.cam.y0 = arrasto.y0 - dy; rioLimita(); rioTip(null); cv.style.cursor = "grabbing"; rioPede(); return; }
+    }
+    const n = rioAcha(mx, my), id = n ? n.i : null;
+    cv.style.cursor = n ? "pointer" : "grab";
+    if (id !== RIO.hover) { RIO.hover = id; rioPede(); }
+    rioTip(n, e);
+  });
+  const fim = e => {
+    const r = cv.getBoundingClientRect(); RIO.ptr.delete(e.pointerId);
+    if (arrasto && !arrasto.mexeu && e.type === "pointerup") { const n = rioAcha(e.clientX - r.left, e.clientY - r.top); if (n) { RIO.sel = n.i; ficha(n.i); rioPede(); } else if (RIO.sel != null) { RIO.sel = null; rioPede(); } }
+    if (!RIO.ptr.size) { arrasto = null; cv.style.cursor = "grab"; }
+  };
+  cv.addEventListener("pointerup", fim); cv.addEventListener("pointercancel", fim);
+  cv.addEventListener("pointerleave", () => { if (!RIO.ptr.size) { RIO.hover = null; rioTip(null); rioPede(); } });
+  cv.addEventListener("dblclick", e => { const r = cv.getBoundingClientRect(), n = rioAcha(e.clientX - r.left, e.clientY - r.top); if (n) { RIO.sel = null; irPara(n.i); } });
+  $("#rioMais").onclick = () => rioZoom(1.4); $("#rioMenos").onclick = () => rioZoom(1 / 1.4);
+  $("#rioAjusta").onclick = () => rioAnima(rioAlvoAjuste());
+  $("#rioEu").onclick = () => { RIO.sel = null; irPara(EU); };
+  $("#rioModo").onchange = e => { RIO.modo = e.target.value; rioDados(); RIO.rev = 0; RIO.t0 = performance.now(); rioAnima(rioAlvoAjuste(), 900); };
+  document.addEventListener("keydown", e => {
+    if (state.vista !== "rio" || /input|select|textarea/i.test(document.activeElement.tagName)) return;
+    const c = RIO.cam, k = e.key;
+    if (k === "ArrowLeft") c.x0 -= 60 / c.ppy; else if (k === "ArrowRight") c.x0 += 60 / c.ppy; else if (k === "ArrowUp") c.y0 -= 80; else if (k === "ArrowDown") c.y0 += 80;
+    else if (k === "+" || k === "=") rioZoom(1.3); else if (k === "-") rioZoom(1 / 1.3); else return;
+    e.preventDefault(); RIO.anim = null; rioLimita(); rioPede();
+  });
+  new ResizeObserver(() => { if (state.vista === "rio") { rioMede(); rioPede(); } }).observe($("#v-rio"));
+}
+function rio() {
+  rioLiga(); rioMede(); rioDados(); $("#rioDica").classList.remove("fora"); clearTimeout(RIO.dica); RIO.dica = setTimeout(() => $("#rioDica").classList.add("fora"), 9000);
+  $("#rioFoco").textContent = state.foco != null && P[state.foco] ? nome(P[state.foco]) : "";
+  RIO.hover = null; RIO.sel = null; RIO.rev = 0; RIO.t0 = performance.now(); RIO.cam = rioAlvoAjuste(); rioLimita();
+  rioPede();
+  const f = RIO.por.get(state.foco); if (f) setTimeout(() => rioParaPessoa(state.foco), 900);
+}
+function rioFoco() {
+  rioDados(); $("#rioFoco").textContent = nome(P[state.foco]); RIO.sel = null; RIO.rev = Math.max(RIO.rev, .55);
+  if (RIO.por.has(state.foco)) rioParaPessoa(state.foco); else rioAnima(rioAlvoAjuste()); rioPede();
+}
+
 /* ---------- navegação, pesquisa, tema ---------- */
 function mudarVista(v) {
   state.vista = v;
   document.querySelectorAll(".vista").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
+  if (v === "rio") rio(); else if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
 $("#vivos").onchange = e => { state.vivos = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
@@ -262,17 +594,17 @@ $("#busca").oninput = e => {
   const r = P.filter(p => sem(nome(p)).includes(q)).slice(0, 12);
   u.innerHTML = r.map(p => `<li data-p="${p.i}">${esc(nome(p))} <small>${esc(anos(p))}</small></li>`).join("") || "<li>Sem resultados</li>"; u.hidden = false;
 };
-$("#sugestoes").onclick = e => { const li = e.target.closest("li[data-p]"); if (li) { $("#sugestoes").hidden = true; $("#busca").value = ""; mudarVista("arvore"); irPara(+li.dataset.p); } };
+$("#sugestoes").onclick = e => { const li = e.target.closest("li[data-p]"); if (li) { $("#sugestoes").hidden = true; $("#busca").value = ""; mudarVista(state.vista === "rio" ? "rio" : "arvore"); irPara(+li.dataset.p); } };
 document.addEventListener("click", e => { const pc = e.target.closest(".pc[data-p]"); if (pc && !pc.onclick) ficha(+pc.dataset.p); });
 
 const EU = (P.find(p => /^jo[aã]o de medeiros quental$/i.test(p.n) && p.b && p.b.y === 1900) || P.find(p => /nuno/i.test(p.n)) || P[0]).i;
 $("#contagem").textContent = `${P.length} pessoas · ${P.filter(p => p.f.length).length} com fotografias`;
 state.foco = EU;
-const hash = location.hash.slice(1).split(","), vistas = ["arvore", "pessoas", "mapa", "tempo", "stats", "biblioteca", "notas"];
+const hash = location.hash.slice(1).split(","), vistas = ["rio", "arvore", "pessoas", "mapa", "tempo", "stats", "biblioteca", "notas"];
 if (hash.includes("claro")) document.body.classList.remove("escuro");
 for (const t of ["t1","t2","t3","t4","t5"]) if (hash.includes(t)) { document.body.classList.remove("escuro","t5"); document.body.classList.add(t); }
 if (hash.includes("escuro")) document.body.classList.remove("t5");
 if (hash.includes("escuro")) document.body.classList.add("escuro");
 if (hash.includes("vivos")) { state.vivos = true; $("#vivos").checked = true; }
 if (hash.includes("ficha")) ficha(EU);
-mudarVista(vistas.find(v => hash.includes(v)) || "arvore");
+mudarVista(vistas.find(v => hash.includes(v)) || "rio");
