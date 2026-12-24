@@ -36,7 +36,7 @@
     <div class="controlos">
       <label>Parentes <select id="rioModo"><option value="0">Só linha directa</option><option value="1">+ irmãos e tios</option><option value="2" selected>+ primos direitos</option><option value="3">+ primos em 2.º grau</option><option value="todos">Toda a família</option></select></label>
       <span id="rioFoco" class="foco"></span>
-      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="rioMais" aria-label="Aproximar">+</button><button id="rioMenos" aria-label="Afastar">−</button><button id="rioAjusta" title="Mostrar toda a família de uma vez">Ver tudo</button><button id="rioEu" title="Voltar ao início">Início</button><button id="rioPai" title="Ver a família do pai (Quental)">Lado do pai</button><button id="rioMae" title="Ver a família da mãe (Oliveira Ferreira)">Lado da mãe</button><button id="rioLegBt" class="soMovel" title="Mostrar ou esconder a legenda">Legenda</button>
+      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="rioMais" aria-label="Aproximar">+</button><button id="rioMenos" aria-label="Afastar">−</button><button id="rioAjusta" title="Mostrar toda a família de uma vez">Ver tudo</button><button id="rioEu" title="Voltar ao início">Início</button><button id="rioLegBt" class="soMovel" title="Mostrar ou esconder a legenda">Legenda</button>
     </div>
     <div id="rioLeg"></div><div id="rioTip" hidden></div>
     <div id="rioDica">Cada faixa é uma vida. Roda ou dois dedos para subir e descer · Ctrl + roda (ou + e −) para aproximar · arrasta para mover · clica para abrir · duplo clique segue essa linhagem</div>
@@ -45,7 +45,7 @@
     <div class="controlos">
       <label>Ascendentes <select id="gAsc"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
       <label>Descendentes <select id="gDesc"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
-      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="zmais" aria-label="Aproximar">+</button><button id="zmenos" aria-label="Afastar">−</button><button id="ajustar" title="Mostrar toda a árvore">Ver tudo</button><button id="eu" title="Voltar ao início">Início</button><button id="lPai" title="Ver a família do pai (Quental)">Lado do pai</button><button id="lMae" title="Ver a família da mãe (Oliveira Ferreira)">Lado da mãe</button>
+      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="zmais" aria-label="Aproximar">+</button><button id="zmenos" aria-label="Afastar">−</button><button id="ajustar" title="Mostrar toda a árvore">Ver tudo</button><button id="eu" title="Voltar ao início">Início</button>
     </div>
     <svg id="tela" aria-label="Árvore genealógica"></svg>
   </section>
@@ -60,7 +60,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=b2e3fee4"></script>
+<script src="data.enc.js?v=b71b9977"></script>
 <script>
 document.getElementById("cadf").onsubmit = async e => {
   e.preventDefault();
@@ -71,7 +71,7 @@ document.getElementById("cadf").onsubmit = async e => {
     window.CHAVE = k; window.COMENT = { url: "https://cdipvveaoqaddzyjgalp.supabase.co", chave: "sb_publishable_rcNgnVpWwMDcZIlP_lRtJg_sITJ-gKw" };
     const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
     const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
-    const a = document.createElement("script"); a.src = "app.js?v=4b7c1474"; document.body.appendChild(a);
+    const a = document.createElement("script"); a.src = "app.js?v=7193494c"; document.body.appendChild(a);
     document.getElementById("cad").remove();
   } catch (x) { er.textContent = "Palavra-passe errada."; }
 };

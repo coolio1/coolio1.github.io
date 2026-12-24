@@ -286,7 +286,6 @@ function zoom(f, cx, cy) { const r = $("#tela").getBoundingClientRect(); cx = cx
   $("#zmais").onclick = () => zoom(1.25); $("#zmenos").onclick = () => zoom(1 / 1.25);
   $("#ajustar").onclick = () => { ajusta(); aplica(); };
   $("#eu").onclick = () => irPara(EU);
-  $("#lPai").onclick = () => { const r = PAIS_REF()[0]; if (r) irPara(r.i); }; $("#lMae").onclick = () => { const r = PAIS_REF()[1]; if (r) irPara(r.i); };
   $("#gAsc").onchange = $("#gDesc").onchange = () => desenhar(true);
 })();
 
@@ -712,7 +711,6 @@ function rioLiga() {
   $("#rioMais").onclick = () => rioZoom(1.4); $("#rioMenos").onclick = () => rioZoom(1 / 1.4);
   $("#rioAjusta").onclick = () => rioAnima(rioAlvoAjuste());
   $("#rioEu").onclick = () => { RIO.sel = null; irPara(EU); };
-  $("#rioPai").onclick = () => { const r = PAIS_REF()[0]; if (r) { RIO.sel = null; irPara(r.i); } }; $("#rioMae").onclick = () => { const r = PAIS_REF()[1]; if (r) { RIO.sel = null; irPara(r.i); } };
   $("#rioModo").onchange = e => { RIO.modo = e.target.value; rioDados(); RIO.rev = 0; RIO.t0 = performance.now(); rioAnima(rioAlvoAjuste(), 900); };
   document.addEventListener("keydown", e => {
     if (state.vista !== "rio" || /input|select|textarea/i.test(document.activeElement.tagName)) return;
