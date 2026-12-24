@@ -18,11 +18,12 @@
     <button data-v="mapa">Mapa</button>
     <button data-v="tempo">Cronologia</button>
     <button data-v="stats">Estatísticas</button>
+    <button data-v="notas">Fontes e lacunas</button>
   </nav>
   <div class="ferr">
     <input id="busca" type="search" placeholder="Procurar uma pessoa" autocomplete="off" aria-label="Procurar uma pessoa">
     <ul id="sugestoes" hidden></ul>
-    <label style="display:none" class="chk" title="Datas, locais e fotos de pessoas que podem estar vivas ficam ocultos por defeito"><input type="checkbox" id="vivos"> Mostrar vivos</label>
+    <label class="chk" title="Datas, locais e fotos de pessoas que podem estar vivas ficam ocultos por defeito"><input type="checkbox" id="vivos"> Mostrar vivos</label>
     <button id="tema" title="Claro / escuro" aria-label="Alternar tema claro ou escuro">◐</button>
   </div>
 </header>
@@ -39,10 +40,26 @@
   <section id="v-mapa" class="vista"><div id="mapa"></div></section>
   <section id="v-tempo" class="vista"><div class="conteudo" id="tempo"></div></section>
   <section id="v-stats" class="vista"><div class="conteudo" id="stats"></div></section>
+  <section id="v-notas" class="vista"><div class="conteudo" id="notas"></div></section>
   <aside id="ficha" hidden></aside>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="data.js?v=7c5826c5"></script>
-<script src="app.js?v=af06bbd0"></script>
+<div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
+<style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
+<script src="data.enc.js?v=2cc7d954"></script>
+<script>
+document.getElementById("cadf").onsubmit = async e => {
+  e.preventDefault();
+  const E = window.DATAENC, b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), er = document.getElementById("cade");
+  try {
+    const k0 = await crypto.subtle.importKey("raw", new TextEncoder().encode(document.getElementById("cadp").value), "PBKDF2", false, ["deriveKey"]);
+    const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b(E.s), iterations: E.n, hash: "SHA-256" }, k0, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
+    const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
+    const a = document.createElement("script"); a.src = "app.js?v=8e80a088"; document.body.appendChild(a);
+    document.getElementById("cad").remove();
+  } catch (x) { er.textContent = "Palavra-passe errada."; }
+};
+</script>
 </body>
 </html>
