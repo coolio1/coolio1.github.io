@@ -5,7 +5,7 @@ const el = (t, a = {}, h = "") => { const e = document.createElement(t); Object.
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NS = "http://www.w3.org/2000/svg";
 const sv = (t, a = {}) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
-const state = { foco: null, vivos: false, vista: "rio" };
+const state = { foco: null, vivos: false, rel: true, vista: "rio" };
 
 function rotulo(p) {
   const pa = p.p.map(i => P[i]).find(q => q && q.n); if (pa) return (p.s === "F" ? "Filha" : p.s === "M" ? "Filho" : "Filho(a)") + " de " + pa.n;
@@ -66,6 +66,15 @@ function htmlRelacao(i) {
   let l = refs.map(r => { const t = relacaoSangue(i, r.i); return t ? `<div><b>${esc(cap(t))}</b> de ${esc(nome(r))}</div>` : null; }).filter(Boolean);
   if (!l.length && refs.length) { const t = relacao(i, refs[0].i); l = [t ? `<div><b>${esc(cap(t))}</b></div>` : `<div class="nenhuma">Sem parentesco conhecido com ${esc(refs.map(nome).join(" nem com "))}</div>`]; }
   return l.length ? `<div class="relacao"><i>Relação com os pais de Nuno</i>${l.join("")}</div>` : "";
+}
+
+const _rc = {};
+function relCurta(i) {
+  if (i in _rc) return _rc[i];
+  let r = null;
+  PAIS_REF().forEach(x => { if (x.i === i) { r = r || (x.s === "F" ? "mãe de Nuno" : "pai de Nuno"); return; } const t = relacaoSangue(i, x.i); if (t && (!r || t.length < r.length)) r = t; });
+  if (!r && PAIS_REF().length) r = relacao(i, PAIS_REF()[0].i) ? "por casamento" : "sem parentesco conhecido";
+  return (_rc[i] = r);
 }
 
 /* ---------- ficha ---------- */
@@ -165,7 +174,7 @@ function desenhar(ajustar) {
     let l2t = l2.join(" "); if (l2t.length > 20) l2t = l2t.slice(0, 19).replace(/\s\S*$/, "") + "…";
     const t1 = sv("text", { x: 64, y: l2t ? 22 : 28, class: "nome" }); t1.textContent = l1.join(" "); c.appendChild(t1);
     if (l2t) { const t2 = sv("text", { x: 64, y: 38, class: "nome" }); t2.textContent = l2t; c.appendChild(t2); }
-    const t3 = sv("text", { x: 64, y: H - 8, class: "anos" }); t3.textContent = extra || anos(p); c.appendChild(t3);
+    const t3 = sv("text", { x: 64, y: H - 8, class: "anos" }); const rc = state.rel && !extra && relCurta(n.i); t3.textContent = rc ? (rc.length > 27 ? rc.slice(0, 26) + "…" : rc) : (extra || anos(p)); if (rc) t3.setAttribute("class", "anos rel"); c.appendChild(t3);
     g.appendChild(c);
   }
   const minY = Math.min(...nos.map(n => n.y)), vistosG = new Set();
@@ -555,7 +564,7 @@ function rioTip(n, e) {
   const p = P[n.i], f = foto(p), viveu = (!n.eEst && !n.bEst && !n.vivo) ? `${n.e - n.b} anos de vida` : "";
   const onde = p.b && p.b.l ? "Nasceu em " + esc(p.b.l) : "";
   t.innerHTML = (f ? `<img src="fotos/${f}" alt="">` : `<div class="ini" style="background:${n.cor};color:${n.txt}">${inicial(p)}</div>`) +
-    `<div><b>${esc(nome(p))}</b><span>${esc(anos(p) || ((n.bEst ? "c. " : "") + n.b))}${viveu ? " · " + viveu : ""}</span>${onde ? `<span>${onde}</span>` : ""}${p.o ? `<span>${esc(p.o)}</span>` : ""}<em>Clica para abrir · duplo clique para seguir esta linhagem</em></div>`;
+    `<div><b>${esc(nome(p))}</b><span>${esc(anos(p) || ((n.bEst ? "c. " : "") + n.b))}${viveu ? " · " + viveu : ""}</span>${onde ? `<span>${onde}</span>` : ""}${p.o ? `<span>${esc(p.o)}</span>` : ""}${state.rel && relCurta(n.i) ? `<span><b>${esc(relCurta(n.i))}</b> (dos pais de Nuno)</span>` : ""}<em>Clica para abrir · duplo clique para seguir esta linhagem</em></div>`;
   t.hidden = false;
   const r = $("#v-rio").getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
   t.style.left = Math.min(e.clientX - r.left + 16, r.width - tw - 10) + "px";
@@ -633,6 +642,7 @@ function mudarVista(v) {
   if (v === "rio") rio(); else if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
+$("#rel").onchange = e => { state.rel = e.target.checked; mudarVista(state.vista); };
 $("#vivos").onchange = e => { state.vivos = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
 $("#tema").onclick = () => { document.body.classList.toggle("escuro"); document.body.classList.toggle("t5", !document.body.classList.contains("escuro")); localStorage.setItem("tema", document.body.classList.contains("escuro") ? "e" : "c"); };
 if (localStorage.getItem("tema") === "e") document.body.classList.add("escuro"); else document.body.classList.add("t5");
