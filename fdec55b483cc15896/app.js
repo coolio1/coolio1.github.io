@@ -61,20 +61,50 @@ function relacaoSangue(a, b) {
   return m ? termo(m[0], m[1], P[a].s, false) : null;
 }
 const PAIS_REF = () => [P.find(p => /^lu[ií]s alberto pacheco quental/i.test(p.n)), P.find(p => /^rita maria e silva de oliveira ferreira/i.test(p.n))].filter(Boolean);
-function htmlRelacao(i) {
-  const refs = PAIS_REF().filter(r => r.i !== i), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-  let l = refs.map(r => { const t = relacaoSangue(i, r.i); return t ? `<div><b>${esc(cap(t))}</b> de ${esc(nome(r))}</div>` : null; }).filter(Boolean);
-  if (!l.length && refs.length) { const t = relacao(i, refs[0].i); l = [t ? `<div><b>${esc(cap(t))}</b></div>` : `<div class="nenhuma">Sem parentesco conhecido com ${esc(refs.map(nome).join(" nem com "))}</div>`]; }
-  return l.length ? `<div class="relacao"><i>Relação com os pais de Nuno</i>${l.join("")}</div>` : "";
-}
 
-const _rc = {};
-function relCurta(i) {
-  if (i in _rc) return _rc[i];
-  let r = null;
-  PAIS_REF().forEach(x => { if (x.i === i) { r = r || (x.s === "F" ? "mãe de Nuno" : "pai de Nuno"); return; } const t = relacaoSangue(i, x.i); if (t && (!r || t.length < r.length)) r = t; });
-  if (!r && PAIS_REF().length) r = relacao(i, PAIS_REF()[0].i) ? "por casamento" : "sem parentesco conhecido";
-  return (_rc[i] = r);
+
+/* ---------- caminho visual de parentesco ---------- */
+const _cm = {};
+function subida(a, X) { if (a === X) return [a]; const da = ascend(a).get(X); for (const q of P[a].p) { const m = ascend(q); if (m.has(X) && m.get(X) === da - 1) return [a, ...subida(q, X)]; } return [a]; }
+function caminhoSangue(a, b) {
+  const A = ascend(a), B = ascend(b); let m = null;
+  A.forEach((da, x) => { if (B.has(x)) { const db = B.get(x); if (!m || da + db < m.t) m = { t: da + db, x }; } });
+  return m ? { esq: subida(a, m.x), dir: subida(b, m.x), x: m.x } : null;
+}
+function caminho(i) {
+  if (i in _cm) return _cm[i];
+  let best = null; const len = c => c.esq.length + c.dir.length;
+  PAIS_REF().forEach(r => { if (r.i === i) return; const c = caminhoSangue(i, r.i); if (c && (!best || len(c) < len(best))) best = { ...c, ref: r.i }; });
+  if (!best) PAIS_REF().forEach(r => P[i].u.forEach(s => { const c = caminhoSangue(s, r.i); if (c && (!best || len(c) + 1 < len(best))) best = { esq: [i, ...c.esq], dir: c.dir, x: c.x, ref: r.i }; }));
+  if (best) {
+    best.nos = [...best.esq, ...best.dir.slice(0, -1).reverse()];
+    best.set = new Set(best.nos); best.ar = new Set();
+    for (let k = 0; k + 1 < best.nos.length; k++) { const a = best.nos[k], b = best.nos[k + 1]; best.ar.add(Math.min(a, b) + "-" + Math.max(a, b)); }
+  }
+  return (_cm[i] = best);
+}
+const arCm = (cm, a, b) => cm && cm.ar.has(Math.min(a, b) + "-" + Math.max(a, b));
+function curto(p) { const w = nome(p).split(/\s+/).filter(t => t.length > 2 && !/^(de|da|do|dos|das)$/i.test(t)); return w.length > 1 ? w[0] + " " + w[w.length - 1] : (w[0] || nome(p)); }
+function htmlV(i) {
+  const cm = caminho(i); if (!cm) return "";
+  const esq = cm.esq.slice(0, -1).reverse(), dir = cm.dir.slice(0, -1).reverse(), X = cm.x;
+  const Wd = 300, cx = Wd / 2, dy = 66, top = 34, n = Math.max(esq.length, dir.length), Ht = top + (n + 1) * dy - 14;
+  const L = esq.length && dir.length ? [cx - 78, cx + 78] : [cx, cx];
+  let s = `<svg class="vcam" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Caminho de parentesco">`, defs = "", elems = "", linhas = "";
+  const pos = [];
+  const no = (id, x, y, papel) => {
+    const p = P[id], f = foto(p), r = 19, cid = "vc" + id + "_" + papel;
+    if (f) defs += `<clipPath id="${cid}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>`;
+    elems += `<g class="vno lk ${papel}" data-p="${id}">` + (f ? `<image href="fotos/${f}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMin slice"/>` : `<circle cx="${x}" cy="${y}" r="${r}" class="${classe(p)}"/><text x="${x}" y="${y + 5}" text-anchor="middle" class="ini">${esc(inicial(p))}</text>`) + `<circle cx="${x}" cy="${y}" r="${r}" class="an"/><text x="${x}" y="${y + r + 13}" text-anchor="middle" class="nm">${esc(curto(p))}</text></g>`;
+  };
+  const lig = (x1, y1, x2, y2, tracejada) => linhas += `<path d="M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}"${tracejada ? ' stroke-dasharray="4 5"' : ""}/>`;
+  const yX = top;
+  // ligações pai-filho ou casamento (tracejado)
+  const faz = (arr, x) => { let prev = X, px = cx, py = yX; arr.forEach((id, k) => { const y = top + (k + 1) * dy, filho = P[prev].c.includes(id) || P[id].p.includes(prev); lig(px, py, x, y, !filho); pos.push([id, x, y, id === i ? "eu" : (id === cm.ref ? "ref" : "")]); prev = id; px = x; py = y; }); };
+  faz(esq, L[0]); faz(dir, L[1]);
+  pos.push([X, cx, yX, X === i ? "eu" : X === cm.ref ? "ref" : "x"]);
+  pos.forEach(([id, x, y, papel]) => no(id, x, y, papel));
+  return `<div class="relacao vis"><i>Parentesco com ${esc(curto(P[cm.ref]))}</i>${s}<defs>${defs}</defs><g class="vlig">${linhas}</g>${elems}</svg></div>`;
 }
 
 /* ---------- ficha ---------- */
@@ -88,7 +118,7 @@ function ficha(i) {
   const f = foto(p);
   h += f ? `<img class="retrato" src="fotos/${f}" alt="">` : `<div class="semfoto">${inicial(p)}</div>`;
   h += `<h2>${esc(nome(p))}</h2><div class="vida">${anos(p) || (oc ? "Pessoa possivelmente viva" : "")}</div>`;
-  h += htmlRelacao(i);
+  h += state.rel ? htmlV(i) : "";
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
@@ -118,7 +148,7 @@ function comentariosHtml() {
   const nm = esc(localStorage.getItem("cm_nome") || "");
   return `<div class="coment" id="coment"><h3>Comentários e correcções</h3><div id="comLista"><small>A carregar…</small></div>
     <input id="comNome" placeholder="O teu nome" value="${nm}" maxlength="60"><textarea id="comTexto" rows="3" maxlength="2000" placeholder="Viste algo errado ou queres acrescentar? Escreve aqui (datas, nomes, histórias, fotografias)."></textarea>
-    <button class="btn" id="comEnviar">Enviar comentário</button><small id="comEstado"></small><small class="aviso">Os comentários ficam visíveis para toda a família e são guardados cifrados.</small></div>`;
+    <button class="btn" id="comEnviar">Enviar comentário</button><small id="comEstado"></small><small class="aviso">Ficheiros e fotografias são bem-vindos por email para <b>${esc(DATA.contacto || "")}</b>. Se forem muito grandes (vídeos, álbuns), diz no email e combinamos outra forma.</small><small class="aviso">Os comentários ficam visíveis para toda a família e são guardados cifrados.</small></div>`;
 }
 async function comFetch(met, q, corpo) {
   const C = window.COMENT, r = await fetch(`${C.url}/rest/v1/comentarios${q}`, { method: met, headers: { apikey: C.chave, Authorization: "Bearer " + C.chave, "Content-Type": "application/json", Prefer: "return=minimal" }, body: corpo ? JSON.stringify(corpo) : undefined });
@@ -186,15 +216,16 @@ function desenhar(ajustar) {
   (function add(n) { n.y += dy; if (n.g > 0) { nos.push(n); } n.f.forEach(c => { add(c); lig.push([n, c, "d"]); }); })(raizD);
   const g = sv("g"); svg.appendChild(g);
   const defs = sv("defs"); svg.appendChild(defs); let cid = 0;
+  const cmT = state.rel ? caminho(foco) : null;
   lig.forEach(([a, b, t]) => {
     // a = nó "origem" (ancestral/pai) conforme t
     let x1, y1, x2, y2;
     if (t === "a") { x1 = b.x; y1 = b.y + H / 2; x2 = a.x + W; y2 = a.y + H / 2; } else { x1 = a.x + W; y1 = a.y + H / 2; x2 = b.x; y2 = b.y + H / 2; }
     const m = (x1 + x2) / 2;
-    g.appendChild(sv("path", { class: "lig", d: `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}` }));
+    g.appendChild(sv("path", { class: "lig" + (arCm(cmT, a.i, b.i) ? " cam" : ""), d: `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}` }));
   });
   function cartao(n, extra) {
-    const p = P[n.i], c = sv("g", { class: "cartao " + classe(p) + (n.i === foco ? " foco" : ""), transform: `translate(${n.x},${n.y})`, "data-i": n.i });
+    const p = P[n.i], c = sv("g", { class: "cartao " + classe(p) + (n.i === foco ? " foco" : "") + (cmT ? (cmT.set.has(n.i) ? " cam" : " apag") : ""), transform: `translate(${n.x},${n.y})`, "data-i": n.i });
     c.appendChild(sv("rect", { width: W, height: H, rx: 13, class: "base" }));
     c.appendChild(sv("rect", { x: 0, y: 12, width: 4, height: H - 24, rx: 2, class: "faixa" }));
     const f = foto(p), id = "cl" + (cid++), cy = H / 2;
@@ -207,7 +238,7 @@ function desenhar(ajustar) {
     let l2t = l2.join(" "); if (l2t.length > 20) l2t = l2t.slice(0, 19).replace(/\s\S*$/, "") + "…";
     const t1 = sv("text", { x: 64, y: l2t ? 22 : 28, class: "nome" }); t1.textContent = l1.join(" "); c.appendChild(t1);
     if (l2t) { const t2 = sv("text", { x: 64, y: 38, class: "nome" }); t2.textContent = l2t; c.appendChild(t2); }
-    const t3 = sv("text", { x: 64, y: H - 8, class: "anos" }); const rc = state.rel && !extra && relCurta(n.i); t3.textContent = rc ? (rc.length > 27 ? rc.slice(0, 26) + "…" : rc) : (extra || anos(p)); if (rc) t3.setAttribute("class", "anos rel"); c.appendChild(t3);
+    const t3 = sv("text", { x: 64, y: H - 8, class: "anos" }); t3.textContent = extra || anos(p); c.appendChild(t3);
     g.appendChild(c);
   }
   const minY = Math.min(...nos.map(n => n.y)), vistosG = new Set();
@@ -487,7 +518,7 @@ function rioDesenha() {
   const cs = getComputedStyle(document.body), cor = n => cs.getPropertyValue(n).trim();
   const tinta = cor("--tinta"), suave = cor("--suave"), linha = cor("--linha"), papel = cor("--papel"), ocre = cor("--ocre"), realce = cor("--realce"), ft = cor("--ft-c"), fd = cor("--ft-d");
   const X = y => (y - cam.x0) * cam.ppy, Y = r => RIO_TOPO + r * RIO_RH - cam.y0 + RIO_RH / 2;
-  const ativo = RIO.hover ?? RIO.sel ?? state.foco, lit = ativo != null && P[ativo] ? rioLinhagem(ativo) : null;
+  const cmR = state.rel && state.foco != null ? caminho(state.foco) : null, ativo = RIO.hover ?? RIO.sel ?? state.foco, lit = cmR ? cmR.set : (ativo != null && P[ativo] ? rioLinhagem(ativo) : null);
   const a1 = i => lit && !lit.has(i) ? .3 : 1;
   /* épocas em faixas suaves, anos e grelha */
   c.save(); c.beginPath(); c.rect(0, RIO_TOPO, W, Hh - RIO_TOPO); c.clip();
@@ -507,8 +538,9 @@ function rioDesenha() {
       const ya = Y(a.row), yc = Y(n.row); if ((ya < RIO_TOPO - 40 && yc < RIO_TOPO - 40) || (ya > Hh + 40 && yc > Hh + 40)) return;
       const x = X(n.b) + (P[q].s === "F" ? 2 : -2); if (x < -20 || x > W + 20) return;
       const d = yc >= ya ? 1 : -1, r = Math.min(10, Math.abs(yc - ya) / 2);
-      c.globalAlpha = (lit && lit.has(n.i) && lit.has(q)) || !lit ? (Math.abs(n.row - a.row) > 8 ? .32 : .75) : .1; c.strokeStyle = n.cor;
-      c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yc - d * r); c.quadraticCurveTo(x, yc, x + r, yc); c.stroke();
+      const noCm = arCm(cmR, n.i, q);
+      c.globalAlpha = noCm ? 1 : (lit && lit.has(n.i) && lit.has(q)) || !lit ? (Math.abs(n.row - a.row) > 8 ? .32 : .75) : .1; c.strokeStyle = noCm ? "#e8553d" : n.cor; c.lineWidth = noCm ? 4.5 : 1.8;
+      c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yc - d * r); c.quadraticCurveTo(x, yc, x + r, yc); c.stroke(); c.lineWidth = 1.8;
     });
   });
   /* casamentos */
@@ -517,7 +549,7 @@ function rioDesenha() {
     const a = RIO.por.get(k.a), b = RIO.por.get(k.b); if (!a || !b) return;
     const x = X(k.y), ya = Y(a.row), yb = Y(b.row); if (x < -20 || x > W + 20 || (ya < -40 && yb < -40) || (ya > Hh + 40 && yb > Hh + 40)) return;
     c.globalAlpha = (!lit || (lit.has(k.a) && lit.has(k.b))) ? .95 : .2;
-    c.strokeStyle = ocre; c.lineWidth = 2; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb); c.stroke(); c.setLineDash([]);
+    const mCm = arCm(cmR, k.a, k.b); c.strokeStyle = mCm ? "#e8553d" : ocre; c.globalAlpha = mCm ? 1 : c.globalAlpha; c.lineWidth = mCm ? 3.2 : 2; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb); c.stroke(); c.setLineDash([]);
     c.fillStyle = papel; c.lineWidth = 2.2; c.beginPath(); c.arc(x, (ya + yb) / 2, 5.5, 0, 7); c.fill(); c.stroke();
   });
   c.globalAlpha = 1;
@@ -540,6 +572,7 @@ function rioDesenha() {
       c.save(); rioRR(c, x0, y - RIO_BH / 2, w, RIO_BH, RIO_BH / 2); c.clip(); c.strokeStyle = n.txt === "#ffffff" ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.18)"; c.lineWidth = 3;
       for (let s = x0 - RIO_BH; s < x0 + w; s += 9) { c.beginPath(); c.moveTo(s, y + RIO_BH / 2); c.lineTo(s + RIO_BH, y - RIO_BH / 2); c.stroke(); } c.restore();
     }
+    if (cmR && cmR.set.has(n.i)) { c.strokeStyle = "#e8553d"; c.lineWidth = 2.6; rioRR(c, x0 - 2, y - RIO_BH / 2 - 2, w + 4, RIO_BH + 4, RIO_BH / 2 + 2); c.stroke(); }
     if (sel) { c.strokeStyle = tinta; c.lineWidth = 2; rioRR(c, x0 - 1, y - RIO_BH / 2 - 1, w + 2, RIO_BH + 2, RIO_BH / 2 + 1); c.stroke(); }
     if (n.vivo) { c.fillStyle = ocre; c.beginPath(); c.arc(x0 + w + 7, y, 4, 0, 7); c.fill(); }
     /* fotografia e nome */
@@ -597,7 +630,7 @@ function rioTip(n, e) {
   const p = P[n.i], f = foto(p), viveu = (!n.eEst && !n.bEst && !n.vivo) ? `${n.e - n.b} anos de vida` : "";
   const onde = p.b && p.b.l ? "Nasceu em " + esc(p.b.l) : "";
   t.innerHTML = (f ? `<img src="fotos/${f}" alt="">` : `<div class="ini" style="background:${n.cor};color:${n.txt}">${inicial(p)}</div>`) +
-    `<div><b>${esc(nome(p))}</b><span>${esc(anos(p) || ((n.bEst ? "c. " : "") + n.b))}${viveu ? " · " + viveu : ""}</span>${onde ? `<span>${onde}</span>` : ""}${p.o ? `<span>${esc(p.o)}</span>` : ""}${state.rel && relCurta(n.i) ? `<span><b>${esc(relCurta(n.i))}</b> (dos pais de Nuno)</span>` : ""}<em>Clica para abrir · duplo clique para seguir esta linhagem</em></div>`;
+    `<div><b>${esc(nome(p))}</b><span>${esc(anos(p) || ((n.bEst ? "c. " : "") + n.b))}${viveu ? " · " + viveu : ""}</span>${onde ? `<span>${onde}</span>` : ""}${p.o ? `<span>${esc(p.o)}</span>` : ""}<em>Clica para abrir · duplo clique para seguir esta linhagem</em></div>`;
   t.hidden = false;
   const r = $("#v-rio").getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
   t.style.left = Math.min(e.clientX - r.left + 16, r.width - tw - 10) + "px";
@@ -675,7 +708,7 @@ function mudarVista(v) {
   if (v === "rio") rio(); else if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
-$("#rel").onchange = e => { state.rel = e.target.checked; mudarVista(state.vista); };
+$("#rel").onchange = e => { state.rel = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
 $("#vivos").onchange = e => { state.vivos = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
 $("#tema").onclick = () => { document.body.classList.toggle("escuro"); document.body.classList.toggle("t5", !document.body.classList.contains("escuro")); localStorage.setItem("tema", document.body.classList.contains("escuro") ? "e" : "c"); };
 if (localStorage.getItem("tema") === "e") document.body.classList.add("escuro"); else document.body.classList.add("t5");
