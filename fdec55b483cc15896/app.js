@@ -138,18 +138,18 @@ function ficha(i) {
   }
   if (p.t) h += `<div class="nota">Nível T: só consta numa árvore de membro do Geneanet, sem fontes primárias. Tratar como pista, não como facto.</div>`;
   h += `<h3>Fontes</h3>` + p.src.map(s => `<span class="tag">${esc({ quental: "Árvore Quental (MyHeritage)", virginio: "Árvore VirginioPacheco (MyHeritage)" }[s] || s)}</span>`).join("");
-  h += `<div style="margin-top:26px"><button class="verarv btn" data-p="${i}">Ver na árvore</button></div>`;
-  h += comentariosHtml();
+  h += `<div style="margin-top:26px"><button class="verarv btn" data-p="${i}">Ver na árvore</button> <button class="centrar btn" data-p="${i}">Centrar o Rio nesta pessoa</button></div>`;
+  h += comentariosHtml(i);
   a.innerHTML = h; a.hidden = false; $("main").classList.add("comficha"); comCarrega(i);
 }
 /* ---------- comentários (cifrados no navegador; o servidor só guarda texto cifrado) ---------- */
 const b64 = u8 => btoa(String.fromCharCode(...u8)), deb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-function comentariosHtml() {
+function comentariosHtml(i) {
   if (!window.COMENT || !window.CHAVE) return "";
   const nm = esc(localStorage.getItem("cm_nome") || "");
   return `<div class="coment" id="coment"><h3>Comentários e correcções</h3><div id="comLista"><small>A carregar…</small></div>
     <input id="comNome" placeholder="O teu nome" value="${nm}" maxlength="60"><textarea id="comTexto" rows="3" maxlength="2000" placeholder="Viste algo errado ou queres acrescentar? Escreve aqui (datas, nomes, histórias, fotografias)."></textarea>
-    <button class="btn" id="comEnviar">Enviar comentário</button><small id="comEstado"></small><small class="aviso">Ficheiros e fotografias são bem-vindos por email para <b>${esc(DATA.contacto || "")}</b>. Se forem muito grandes (vídeos, álbuns), diz no email e combinamos outra forma.</small><small class="aviso">Os comentários ficam visíveis para toda a família e são guardados cifrados.</small></div>`;
+    <button class="btn" id="comEnviar" data-p="${i}">Enviar comentário</button><small id="comEstado"></small><small class="aviso">Ficheiros e fotografias são bem-vindos por email para <b>${esc(DATA.contacto || "")}</b>. Se forem muito grandes (vídeos, álbuns), diz no email e combinamos outra forma.</small><small class="aviso">Os comentários ficam visíveis para toda a família e são guardados cifrados.</small></div>`;
 }
 async function comFetch(met, q, corpo) {
   const C = window.COMENT, r = await fetch(`${C.url}/rest/v1/comentarios${q}`, { method: met, headers: { apikey: C.chave, Authorization: "Bearer " + C.chave, "Content-Type": "application/json", Prefer: "return=minimal" }, body: corpo ? JSON.stringify(corpo) : undefined });
@@ -174,9 +174,11 @@ async function comEnvia(i) {
   } catch (e) { est.textContent = "Não foi possível enviar. Tenta mais tarde."; }
 }
 document.addEventListener("click", e => {
-  if (e.target.id === "comEnviar") { comEnvia(state.foco); return; }
+  if (e.target.id === "comEnviar") { comEnvia(+e.target.dataset.p); return; }
   const l = e.target.closest(".lk"); if (l) { irPara(+l.dataset.p); return; }
   if (e.target.closest(".fechar")) { $("#ficha").hidden = true; $("main").classList.remove("comficha"); if (state.vista === "arvore") { ajusta(); aplica(); } }
+  if (e.target.closest(".voltar")) { if (HIST.length) history.back(); return; }
+  const ce = e.target.closest(".centrar"); if (ce) { mudarVista("rio"); irPara(+ce.dataset.p); if (innerWidth <= 760) { $("#ficha").hidden = true; $("main").classList.remove("comficha"); } return; }
   const v = e.target.closest(".verarv"); if (v) { mudarVista("arvore"); irPara(+v.dataset.p); }
   const g = e.target.closest("[data-g]"); if (g) window.open("fotos/" + g.dataset.g, "_blank");
   if (!e.target.closest(".ferr")) $("#sugestoes").hidden = true;
@@ -187,9 +189,18 @@ function titulo(i) {
   let k = R[0] && R[0].i === i ? 0 : R[1] && R[1].i === i ? 1 : -1;
   if (k < 0) { const c = caminho(i); if (c) k = R[1] && c.ref === R[1].i ? 1 : 0; }
   if (k < 0) return;
-  const [nm, l] = RAMOS[k]; $(".marca h1").textContent = "Família " + nm; $(".brasao").textContent = l; document.title = "Árvore da família " + nm;
+  state.ramo = k; const [nm, l] = RAMOS[k]; $(".marca h1").textContent = "Família " + nm; $(".brasao").textContent = l; document.title = "Árvore da família " + nm;
 }
-function irPara(i) { state.foco = i; titulo(i); ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "rio") rioFoco(); }
+document.querySelector(".marca").title = "Mudar para a outra família";
+document.querySelector(".marca").onclick = () => { const R = PAIS_REF(); const k = state.ramo === 1 ? 0 : 1; if (R[k]) { if (typeof RIO !== "undefined") RIO.sel = null; irPara(R[k].i); } };
+function aplicaFoco(i) { state.foco = i; titulo(i); ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "rio") rioFoco(); }
+const HIST = [];
+function irPara(i) {
+  if (state.foco != null && i !== state.foco) { HIST.push(state.foco); history.pushState({ f: i }, ""); }
+  aplicaFoco(i); voltaBt();
+}
+function voltaBt() { document.querySelectorAll(".voltar").forEach(b => b.disabled = !HIST.length); }
+window.addEventListener("popstate", () => { if (HIST.length) { aplicaFoco(HIST.pop()); voltaBt(); } });
 
 /* ---------- árvore ---------- */
 const W = 208, H = 60, COL = 270, ROW = 74;
@@ -376,7 +387,7 @@ function biblioteca() {
 
 /* ---------- Rio de Vidas: a família como rios de tempo ---------- */
 const RIO = { modo: "2", nos: [], por: new Map(), casais: [], cam: { x0: 1700, ppy: 3, y0: 0 }, hover: null, sel: null, rev: 0, t0: 0, anim: null, imgs: new Map(), w: 0, h: 0, ligado: false, ptr: new Map(), caches: new Map(), raf: 0 };
-const RIO_RH = 40, RIO_BH = 24, RIO_TOPO = 66, RIO_HOJE = 2026;
+let RIO_TOPO = 66; const RIO_RH = 40, RIO_BH = 24, RIO_HOJE = 2026;
 const REGIOES = [
   ["Açores", /ponta gar|vila franca|s\.? ?miguel|ponta delgada|ribeira|a[cç]ores|terceira|faial|lagoa|nordeste|furnas|angra|\bhorta\b|povoa[cç]/i, "#1480b0"],
   ["Madeira", /madeira|funchal/i, "#3b8431"],
@@ -482,6 +493,7 @@ function rioLinhagem(i) {
 function rioMede() {
   const cv = $("#rioTela"), r = $("#v-rio").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   RIO.w = Math.max(1, Math.round(r.width)); RIO.h = Math.max(1, Math.round(r.height));
+  RIO_TOPO = 66; if (window.innerWidth <= 760) { const cb = $("#v-rio .controlos").getBoundingClientRect(); RIO_TOPO = Math.max(66, Math.round(cb.bottom - r.top + 8)); }
   cv.width = RIO.w * dpr; cv.height = RIO.h * dpr; cv.style.width = RIO.w + "px"; cv.style.height = RIO.h + "px";
 }
 function rioLimita() {
@@ -595,12 +607,12 @@ function rioDesenha() {
     }
     const nm = nome(p), pal = nm.split(/\s+/).filter(t => t.length > 2 && !/^(de|da|do|dos|das)$/i.test(t)), opc = [nm, pal.length > 1 ? pal[0] + " " + pal[pal.length - 1] : nm, pal[0] || nm];
     c.font = `600 13px ${ft}`; c.textBaseline = "middle";
-    const disp = w - pad - 8, ok = opc.find(t => c.measureText(t).width <= disp);
+    const tx = Math.max(x0 + pad, 8), disp = x0 + w - tx - 8, ok = opc.find(t => c.measureText(t).width <= disp);
     let fimTxt = x0 + w;
     if (ok) {
-      c.fillStyle = n.txt; c.textAlign = "left"; c.fillText(ok, x0 + pad, y + .5);
+      c.fillStyle = n.txt; c.textAlign = "left"; c.fillText(ok, tx, y + .5);
       const tw = c.measureText(ok).width, anosT = (n.bEst ? "c. " : "") + n.b + "–" + (n.vivo ? "" : (n.eEst ? "c. " : "") + n.e);
-      c.font = `500 11px ${ft}`; if (disp - tw > c.measureText(anosT).width + 18) { c.globalAlpha *= .78; c.fillText(anosT, x0 + pad + tw + 10, y + .5); c.globalAlpha = a1(n.i); }
+      c.font = `500 11px ${ft}`; if (disp - tw > c.measureText(anosT).width + 18) { c.globalAlpha *= .78; c.fillText(anosT, tx + tw + 10, y + .5); c.globalAlpha = a1(n.i); }
     } else if (x1 < W + 20) {
       c.fillStyle = tinta; c.textAlign = "left"; const t = opc[1]; c.fillText(t, x0 + w + (n.vivo ? 16 : 8), y + .5); fimTxt = x0 + w + 16 + c.measureText(t).width;
     }
@@ -622,6 +634,17 @@ function rioDesenha() {
   });
   c.fillStyle = ocre; c.textAlign = "left"; if (xh > 30 && xh < W) { c.font = `600 11px ${ft}`; c.textAlign = "right"; c.fillText("hoje", xh - 5, 14); }
   if (!ns.length) { c.fillStyle = suave; c.textAlign = "center"; c.font = `600 22px ${fd}`; c.fillText("Sem pessoas para mostrar. Activa «Mostrar vivos» ou muda a pessoa em foco.", W / 2, Hh / 2); }
+  /* seta para a pessoa em foco quando está fora do ecrã */
+  RIO.seta = null; const fn = state.foco != null ? RIO.por.get(state.foco) : null;
+  if (fn) {
+    const yf = Y(fn.row), fora = yf < RIO_TOPO ? -1 : yf > Hh ? 1 : 0;
+    if (fora) {
+      const t = (fora < 0 ? "↑ " : "↓ ") + nome(P[state.foco]); c.font = `600 12.5px ${ft}`;
+      const w = Math.min(W - 24, c.measureText(t).width + 28), x = (W - w) / 2, yy = fora < 0 ? RIO_TOPO + 8 : Hh - 46;
+      c.fillStyle = "#e8553d"; rioRR(c, x, yy, w, 28, 14); c.fill(); c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, W / 2, yy + 14.5, w - 20);
+      RIO.seta = { x, y: yy, w, h: 28 };
+    }
+  }
 }
 
 /* ---------- interacção ---------- */
@@ -651,9 +674,9 @@ function rioLiga() {
   const cv = $("#rioTela"); let arrasto = null;
   cv.addEventListener("wheel", e => {
     e.preventDefault(); const r = cv.getBoundingClientRect(); RIO.anim = null; $("#rioDica").classList.add("fora");
-    if (e.shiftKey) { RIO.cam.y0 += e.deltaY + e.deltaX; rioLimita(); rioPede(); }
-    else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { RIO.cam.x0 += e.deltaX / RIO.cam.ppy; rioPede(); }
-    else rioZoom(Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0016)), e.clientX - r.left);
+    if (e.ctrlKey) rioZoom(Math.exp(-e.deltaY * .012), e.clientX - r.left);
+    else if (e.shiftKey) { RIO.cam.x0 += (e.deltaY + e.deltaX) / RIO.cam.ppy; rioPede(); }
+    else { RIO.cam.y0 += e.deltaY; RIO.cam.x0 += e.deltaX / RIO.cam.ppy; rioLimita(); rioPede(); }
   }, { passive: false });
   cv.addEventListener("pointerdown", e => {
     cv.setPointerCapture(e.pointerId); RIO.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); RIO.anim = null; $("#rioDica").classList.add("fora");
@@ -679,12 +702,13 @@ function rioLiga() {
   });
   const fim = e => {
     const r = cv.getBoundingClientRect(); RIO.ptr.delete(e.pointerId);
-    if (arrasto && !arrasto.mexeu && e.type === "pointerup") { const n = rioAcha(e.clientX - r.left, e.clientY - r.top); if (n) { RIO.sel = n.i; ficha(n.i); rioPede(); } else if (RIO.sel != null) { RIO.sel = null; rioPede(); } }
+    if (arrasto && !arrasto.mexeu && e.type === "pointerup") { const sx = e.clientX - r.left, sy = e.clientY - r.top, S = RIO.seta; if (S && sx >= S.x && sx <= S.x + S.w && sy >= S.y && sy <= S.y + S.h) { rioParaPessoa(state.foco); arrasto = null; return; } const n = rioAcha(sx, sy); if (n) { RIO.sel = n.i; ficha(n.i); rioPede(); } else if (RIO.sel != null) { RIO.sel = null; rioPede(); } }
     if (!RIO.ptr.size) { arrasto = null; cv.style.cursor = "grab"; }
   };
   cv.addEventListener("pointerup", fim); cv.addEventListener("pointercancel", fim);
   cv.addEventListener("pointerleave", () => { if (!RIO.ptr.size) { RIO.hover = null; rioTip(null); rioPede(); } });
   cv.addEventListener("dblclick", e => { const r = cv.getBoundingClientRect(), n = rioAcha(e.clientX - r.left, e.clientY - r.top); if (n) { RIO.sel = null; irPara(n.i); } });
+  $("#rioLegBt").onclick = () => $("#rioLeg").classList.toggle("aberta");
   $("#rioMais").onclick = () => rioZoom(1.4); $("#rioMenos").onclick = () => rioZoom(1 / 1.4);
   $("#rioAjusta").onclick = () => rioAnima(rioAlvoAjuste());
   $("#rioEu").onclick = () => { RIO.sel = null; irPara(EU); };
@@ -700,6 +724,7 @@ function rioLiga() {
   new ResizeObserver(() => { if (state.vista === "rio") { rioMede(); rioPede(); } }).observe($("#v-rio"));
 }
 function rio() {
+  if (matchMedia("(pointer:coarse)").matches) $("#rioDica").textContent = "Arrasta para mover · pinça para aproximar · toca numa vida para abrir";
   rioLiga(); rioMede(); rioDados(); $("#rioDica").classList.remove("fora"); clearTimeout(RIO.dica); RIO.dica = setTimeout(() => $("#rioDica").classList.add("fora"), 9000);
   $("#rioFoco").textContent = state.foco != null && P[state.foco] ? nome(P[state.foco]) : "";
   RIO.hover = null; RIO.sel = null; RIO.rev = 0; RIO.t0 = performance.now(); RIO.cam = rioAlvoAjuste(); rioLimita();
