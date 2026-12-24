@@ -221,12 +221,35 @@ function notas() {
   $("#notas").querySelectorAll(".pc").forEach(d => d.onclick = () => ficha(+d.dataset.p));
 }
 
+/* ---------- biblioteca ---------- */
+function biblioteca() {
+  const L = DATA.biblioteca || [];
+  $("#biblioteca").innerHTML = `<div class="cx"><h2>Biblioteca</h2><p>Documentos da família guardados neste site.</p></div>` + L.map((b, n) => `<div class="cx doc"><h2>${esc(b.t)}</h2><p>${esc(b.d)}</p><small>${b.x.toUpperCase()} · ${b.k} MB</small><div style="margin-top:10px"><button class="btn" data-n="${n}">Abrir</button></div></div>`).join("");
+  $("#biblioteca").querySelectorAll("button[data-n]").forEach(bt => bt.onclick = async () => {
+    const b = L[+bt.dataset.n]; let url;
+    bt.textContent = "A abrir…";
+    try {
+      if (window.CHAVE) {
+        const r = new Uint8Array(await (await fetch("biblioteca/" + b.f)).arrayBuffer());
+        const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: r.slice(0, 12) }, window.CHAVE, r.slice(12));
+        url = URL.createObjectURL(new Blob([t], { type: b.x === "pdf" ? "application/pdf" : "application/octet-stream" }));
+      } else url = "biblioteca/" + b.f;
+    } catch (e) { bt.textContent = "Erro ao abrir"; return; }
+    bt.textContent = "Abrir";
+    if (b.x === "pdf") {
+      const v = document.createElement("div"); v.className = "leitor";
+      v.innerHTML = `<div class="barra"><b>${esc(b.t)}</b><a class="btn" href="${url}" download="${esc(b.t)}.pdf">Descarregar</a><button class="btn">Fechar</button></div><iframe src="${url}"></iframe>`;
+      v.querySelector("button").onclick = () => v.remove(); document.body.appendChild(v);
+    } else { const a = document.createElement("a"); a.href = url; a.download = b.t + "." + b.x; a.click(); }
+  });
+}
+
 /* ---------- navegação, pesquisa, tema ---------- */
 function mudarVista(v) {
   state.vista = v;
   document.querySelectorAll(".vista").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else notas();
+  if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
 $("#vivos").onchange = e => { state.vivos = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
@@ -244,7 +267,7 @@ document.addEventListener("click", e => { const pc = e.target.closest(".pc[data-
 const EU = (P.find(p => /^jo[aã]o de medeiros quental$/i.test(p.n) && p.b && p.b.y === 1900) || P.find(p => /nuno/i.test(p.n)) || P[0]).i;
 $("#contagem").textContent = `${P.length} pessoas · ${P.filter(p => p.f.length).length} com fotografias`;
 state.foco = EU;
-const hash = location.hash.slice(1).split(","), vistas = ["arvore", "pessoas", "mapa", "tempo", "stats", "notas"];
+const hash = location.hash.slice(1).split(","), vistas = ["arvore", "pessoas", "mapa", "tempo", "stats", "biblioteca", "notas"];
 if (hash.includes("claro")) document.body.classList.remove("escuro");
 for (const t of ["t1","t2","t3","t4","t5"]) if (hash.includes(t)) { document.body.classList.remove("escuro","t5"); document.body.classList.add(t); }
 if (hash.includes("escuro")) document.body.classList.remove("t5");
