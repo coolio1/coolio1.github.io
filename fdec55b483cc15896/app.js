@@ -5,7 +5,7 @@ const el = (t, a = {}, h = "") => { const e = document.createElement(t); Object.
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NS = "http://www.w3.org/2000/svg";
 const sv = (t, a = {}) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
-const state = { foco: null, vivos: false, rel: true, vista: "rio" };
+const state = { foco: null, vivos: true, rel: true, vista: "rio" };
 
 function rotulo(p) {
   const pa = p.p.map(i => P[i]).find(q => q && q.n); if (pa) return (p.s === "F" ? "Filha" : p.s === "M" ? "Filho" : "Filho(a)") + " de " + pa.n;
@@ -119,6 +119,7 @@ function ficha(i) {
   h += f ? `<img class="retrato" src="fotos/${f}" alt="">` : `<div class="semfoto">${inicial(p)}</div>`;
   h += `<h2>${esc(nome(p))}</h2><div class="vida">${anos(p) || (oc ? "Pessoa possivelmente viva" : "")}</div>`;
   h += state.rel ? htmlV(i) : "";
+  if (p.k === "quental:I86") h += `<a class="btn pessoal-lk" href="https://coolio1.github.io/" target="_blank" rel="noopener">Página pessoal ↗</a>`;
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
