@@ -108,9 +108,42 @@ function ficha(i) {
   if (p.t) h += `<div class="nota">Nível T: só consta numa árvore de membro do Geneanet, sem fontes primárias. Tratar como pista, não como facto.</div>`;
   h += `<h3>Fontes</h3>` + p.src.map(s => `<span class="tag">${esc({ quental: "Árvore Quental (MyHeritage)", virginio: "Árvore VirginioPacheco (MyHeritage)" }[s] || s)}</span>`).join("");
   h += `<div style="margin-top:26px"><button class="verarv btn" data-p="${i}">Ver na árvore</button></div>`;
-  a.innerHTML = h; a.hidden = false; $("main").classList.add("comficha");
+  h += comentariosHtml();
+  a.innerHTML = h; a.hidden = false; $("main").classList.add("comficha"); comCarrega(i);
+}
+/* ---------- comentários (cifrados no navegador; o servidor só guarda texto cifrado) ---------- */
+const b64 = u8 => btoa(String.fromCharCode(...u8)), deb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function comentariosHtml() {
+  if (!window.COMENT || !window.CHAVE) return "";
+  const nm = esc(localStorage.getItem("cm_nome") || "");
+  return `<div class="coment" id="coment"><h3>Comentários e correcções</h3><div id="comLista"><small>A carregar…</small></div>
+    <input id="comNome" placeholder="O teu nome" value="${nm}" maxlength="60"><textarea id="comTexto" rows="3" maxlength="2000" placeholder="Viste algo errado ou queres acrescentar? Escreve aqui (datas, nomes, histórias, fotografias)."></textarea>
+    <button class="btn" id="comEnviar">Enviar comentário</button><small id="comEstado"></small><small class="aviso">Os comentários ficam visíveis para toda a família e são guardados cifrados.</small></div>`;
+}
+async function comFetch(met, q, corpo) {
+  const C = window.COMENT, r = await fetch(`${C.url}/rest/v1/comentarios${q}`, { method: met, headers: { apikey: C.chave, Authorization: "Bearer " + C.chave, "Content-Type": "application/json", Prefer: "return=minimal" }, body: corpo ? JSON.stringify(corpo) : undefined });
+  if (!r.ok) throw new Error(r.status); return met === "GET" ? r.json() : null;
+}
+async function comDecifra(c) { const u = deb64(c); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, window.CHAVE, u.slice(12)))); }
+async function comCarrega(i) {
+  const L = $("#comLista"); if (!L) return;
+  try {
+    const R = await fetch(`${window.COMENT.url}/rest/v1/comentarios?p=eq.${encodeURIComponent(P[i].k)}&select=c,criado&order=criado.asc`, { headers: { apikey: window.COMENT.chave, Authorization: "Bearer " + window.COMENT.chave } }).then(r => r.json());
+    const itens = []; for (const x of R) { try { const d = await comDecifra(x.c); itens.push(`<div class="cm"><b>${esc(d.a || "Anónimo")}</b> <small>${esc(new Date(x.criado).toLocaleDateString("pt-PT"))}</small><div>${esc(d.t)}</div></div>`); } catch (e) { } }
+    L.innerHTML = itens.join("") || `<small>Ainda sem comentários.</small>`;
+  } catch (e) { L.innerHTML = `<small>Não foi possível carregar os comentários.</small>`; }
+}
+async function comEnvia(i) {
+  const t = $("#comTexto").value.trim(), n = $("#comNome").value.trim(), est = $("#comEstado"); if (!t) return;
+  est.textContent = "A enviar…"; localStorage.setItem("cm_nome", n);
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, window.CHAVE, new TextEncoder().encode(JSON.stringify({ a: n, t }))));
+    await comFetch("POST", "", { p: P[i].k, c: b64(new Uint8Array([...iv, ...ct])) });
+    $("#comTexto").value = ""; est.textContent = "Enviado. Obrigado!"; comCarrega(i);
+  } catch (e) { est.textContent = "Não foi possível enviar. Tenta mais tarde."; }
 }
 document.addEventListener("click", e => {
+  if (e.target.id === "comEnviar") { comEnvia(state.foco); return; }
   const l = e.target.closest(".lk"); if (l) { irPara(+l.dataset.p); return; }
   if (e.target.closest(".fechar")) { $("#ficha").hidden = true; $("main").classList.remove("comficha"); if (state.vista === "arvore") { ajusta(); aplica(); } }
   const v = e.target.closest(".verarv"); if (v) { mudarVista("arvore"); irPara(+v.dataset.p); }
