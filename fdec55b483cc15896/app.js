@@ -180,7 +180,15 @@ document.addEventListener("click", e => {
   const g = e.target.closest("[data-g]"); if (g) window.open("fotos/" + g.dataset.g, "_blank");
   if (!e.target.closest(".ferr")) $("#sugestoes").hidden = true;
 });
-function irPara(i) { state.foco = i; ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "rio") rioFoco(); }
+const RAMOS = [["Quental", "Q"], ["Oliveira Ferreira", "O"]];
+function titulo(i) {
+  const R = PAIS_REF(); if (!R.length || i == null) return;
+  let k = R[0] && R[0].i === i ? 0 : R[1] && R[1].i === i ? 1 : -1;
+  if (k < 0) { const c = caminho(i); if (c) k = R[1] && c.ref === R[1].i ? 1 : 0; }
+  if (k < 0) return;
+  const [nm, l] = RAMOS[k]; $(".marca h1").textContent = "Família " + nm; $(".brasao").textContent = l; document.title = "Árvore da família " + nm;
+}
+function irPara(i) { state.foco = i; titulo(i); ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "rio") rioFoco(); }
 
 /* ---------- árvore ---------- */
 const W = 208, H = 60, COL = 270, ROW = 74;
