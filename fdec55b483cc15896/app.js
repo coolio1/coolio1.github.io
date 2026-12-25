@@ -128,7 +128,7 @@ function ficha(i) {
   }
   const g = (rot, arr) => arr.length ? `<h3>${rot}</h3><div class="pessoas-lk">` + arr.map(x => `<span class="chip lk" data-p="${x}">${esc(nome(P[x]))} <small>${anos(P[x])}</small></span>`).join("") + `</div>` : "";
   h += g("Pais", p.p) + g("Cônjuges", p.u);
-  p.u.forEach(u => { const un = DATA.unioes.find(x => (x.a === i && x.b === u) || (x.b === i && x.a === u)); if (un && un.m && !oc) h += linha("Casamento", evtxt(un.m) + " com " + lk(u)); });
+  p.u.forEach(u => { const un = DATA.unioes.find(x => (x.a === i && x.b === u) || (x.b === i && x.a === u)); if (un && un.m && !oc) h += linha("Casamento", evtxt(un.m) + (un.m.nota ? ` <em class="incerto">(${esc(un.m.nota)})</em>` : "") + " com " + lk(u)); });
   h += g("Filhos", p.c.slice().sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999)));
   const irm = [...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i);
   h += g("Irmãos", irm.sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999)));
