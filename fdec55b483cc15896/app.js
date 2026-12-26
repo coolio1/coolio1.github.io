@@ -112,6 +112,28 @@ function lk(i) { return `<span class="lk" data-p="${i}">${esc(nome(P[i]))}</span
 function linha(rot, v) { return v ? `<div class="dado"><i>${rot}</i><span>${v}</span></div>` : ""; }
 function evtxt(e) { return e ? [e.d, e.l].filter(Boolean).map(esc).join(" · ") : ""; }
 const TIPO = { RESI: "Residência", CHR: "Baptismo", OCCU: "Ocupação", BURI: "Sepultura", EVEN: "Evento", EDUC: "Educação", RELI: "Religião", EMIG: "Emigração", EPIS: "Episódio" };
+/* Dados derivados (calculados das relações; nunca são factos de fonte) */
+function estNasc(i) {
+  const p = P[i], med = v => { v = v.filter(Boolean).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+  const ay = p.ev.map(e => +((/\d{4}/.exec(e.d || "") || [0])[0])).filter(Boolean);
+  if (ay.length) { const m = Math.min(...ay); if (p.ev.some(e => /BAPM|CHR/.test(e.t) && (e.d || "").includes(m))) return [m, "a partir do baptismo"]; }
+  const irm = [...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i).map(x => ano(P[x].b));
+  if (med(irm)) return [med(irm), "a partir dos irmãos"];
+  const pa = p.p.map(x => ano(P[x].b)).filter(Boolean);
+  if (pa.length) return [Math.round(pa.reduce((x, y) => x + y) / pa.length) + 30, "a partir dos pais"];
+  const fi = p.c.map(x => ano(P[x].b)).filter(Boolean);
+  if (fi.length) return [Math.min(...fi) - 28, "a partir dos filhos"];
+  const co = p.u.map(x => ano(P[x].b)).filter(Boolean);
+  if (co.length) return [co[0], "a partir do cônjuge"];
+  return null;
+}
+function derivadas(i) {
+  const p = P[i], b = ano(p.b), d = ano(p.d); let h = "";
+  if (!b) { let e = estNasc(i); const lim = Math.min(d || 9999, ...p.ev.map(x => +((/\d{4}/.exec(x.d || "") || [9999])[0]))); if (e && e[0] > lim) e = [lim - 20, "limite pelos seus próprios eventos"]; if (e) h += linha("Nascimento (estimado)", `<em class="incerto">c. ${e[0]} (${e[1]}; não é facto de fonte)</em>`); }
+  if (b && d && d >= b) h += linha("Idade ao falecer", `${d - b} anos`);
+  p.p.forEach(x => { const q = P[x], y = ano(q.b); if (b && y && b > y) h += linha(q.s === "F" ? "Idade da mãe ao nascer" : "Idade do pai ao nascer", `${b - y} anos`); });
+  return h;
+}
 function ficha(i) {
   const p = P[i], a = $("#ficha"), oc = oculto(p);
   let h = `<button class="fechar" title="Fechar">×</button>`;
@@ -123,6 +145,7 @@ function ficha(i) {
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
+    h += derivadas(i);
     const ev = p.ev.filter(e => e.d || e.l || e.x);
     ev.forEach(e => h += linha(TIPO[e.t] || e.t, [e.d, e.l, e.x].filter(Boolean).map(esc).join(" · ")));
   }
