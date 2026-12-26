@@ -5,7 +5,7 @@ const el = (t, a = {}, h = "") => { const e = document.createElement(t); Object.
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NS = "http://www.w3.org/2000/svg";
 const sv = (t, a = {}) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
-const state = { foco: null, vivos: true, rel: true, vista: "rio" };
+const state = { foco: null, vivos: true, rel: true, vista: "arvore" };
 
 function rotulo(p) {
   const pa = p.p.map(i => P[i]).find(q => q && q.n); if (pa) return (p.s === "F" ? "Filha" : p.s === "M" ? "Filho" : "Filho(a)") + " de " + pa.n;
@@ -807,7 +807,7 @@ function rioLiga() {
   const cv = $("#rioTela"); let arrasto = null;
   cv.addEventListener("wheel", e => {
     e.preventDefault(); const r = cv.getBoundingClientRect(); RIO.anim = null; $("#rioDica").classList.add("fora");
-    if (e.ctrlKey) rioZoom(Math.exp(-e.deltaY * .012), e.clientX - r.left);
+    if (e.ctrlKey) rioZoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .008), e.clientX - r.left);
     else if (e.shiftKey) { RIO.cam.x0 += (e.deltaY + e.deltaX) / RIO.cam.ppy; rioPede(); }
     else { RIO.cam.y0 += e.deltaY; RIO.cam.x0 += e.deltaX / RIO.cam.ppy; rioLimita(); rioPede(); }
   }, { passive: false });
@@ -899,4 +899,4 @@ if (hash.includes("escuro")) document.body.classList.remove("t5");
 if (hash.includes("escuro")) document.body.classList.add("escuro");
 if (hash.includes("vivos")) { state.vivos = true; $("#vivos").checked = true; }
 if (hash.includes("ficha")) ficha(EU);
-mudarVista(vistas.find(v => hash.includes(v)) || "rio");
+mudarVista(vistas.find(v => hash.includes(v)) || "arvore");
