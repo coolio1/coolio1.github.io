@@ -127,13 +127,63 @@ function estNasc(i) {
   if (co.length) return [co[0], "a partir do cônjuge"];
   return null;
 }
+/* ---------- local de nascimento estimado (só pelos irmãos, sempre assinalado) ---------- */
+function locEst(i) {
+  const p = P[i]; if (oculto(p) || (p.b && (p.b.c || p.b.l))) return null;
+  const irm = [...new Set(p.p.flatMap(q => P[q].c))].filter(x => x !== i && P[x].b && P[x].b.c && !oculto(P[x]));
+  if (!irm.length) return null;
+  const ks = new Set(irm.map(x => P[x].b.c.join(","))); if (ks.size !== 1) return null;
+  return { c: P[irm[0]].b.c, l: P[irm[0]].b.l, n: irm.length };
+}
 function derivadas(i) {
   const p = P[i], b = ano(p.b), d = ano(p.d); let h = "";
   if (!b) { let e = estNasc(i); const lim = Math.min(d || 9999, ...p.ev.map(x => +((/\d{4}/.exec(x.d || "") || [9999])[0]))); if (e && e[0] > lim) e = [lim - 20, "limite pelos seus próprios eventos"]; if (e) h += linha("Nascimento (estimado)", `<em class="incerto">c. ${e[0]} (${e[1]}; não é facto de fonte)</em>`); }
+  const le = locEst(i); if (le) h += linha("Local de nascimento (estimado)", `<em class="incerto">${esc(le.l)} (${le.n} ${le.n > 1 ? "irmãos nasceram" : "irmão nasceu"} aí; não é facto de fonte)</em>`);
   if (b && d && d >= b) h += linha("Idade ao falecer", `${d - b} anos`);
   p.p.forEach(x => { const q = P[x], y = ano(q.b); if (b && y && b > y) h += linha(q.s === "F" ? "Idade da mãe ao nascer" : "Idade do pai ao nascer", `${b - y} anos`); });
   return h;
 }
+/* ---------- contexto histórico (acontecimentos de conhecimento geral; não são factos de cada pessoa) ---------- */
+const CTX = [
+  { a: 1755, t: "Terramoto de Lisboa (1 de Novembro)", r: null, f: "história geral de Portugal" },
+  { a: 1811, t: "Erupção submarina da Sabrina ao largo de São Miguel (Junho)", r: /miguel|ponta garça|vila franca|ponta delgada|ribeira grande|povoa/i, f: "vulcanologia dos Açores" },
+  { a: 1828, z: 1834, t: "Guerra Civil Liberal: os Açores (Terceira) foram base dos liberais", r: /a[cç]ores|miguel|terceira|ponta garça|vila franca|ponta delgada/i, f: "história de Portugal" },
+  { a: 1878, z: 1900, t: "Emigração portuguesa (Madeira e Açores) para o Havai, em plantações de cana-do-açúcar", r: /hava[ií]|hawai|hilo|honolulu|maui|kauai/i, f: "história da emigração portuguesa para o Havai" },
+  { a: 1880, z: 1920, t: "Grande vaga de emigração portuguesa para o Brasil", r: /brasil|rio de janeiro|s[ãa]o paulo|santos/i, f: "história da emigração portuguesa" },
+  { a: 1910, t: "Implantação da República em Portugal (5 de Outubro)", r: null, f: "história de Portugal" },
+  { a: 1914, z: 1918, t: "Primeira Guerra Mundial (Portugal participa a partir de 1916)", r: null, f: "história de Portugal" },
+  { a: 1918, t: "Gripe pneumónica, que atingiu Portugal no Outono", r: null, f: "história da saúde em Portugal" },
+  { a: 1933, t: "Início do Estado Novo (Constituição de 1933)", r: null, f: "história de Portugal" },
+  { a: 1939, z: 1945, t: "Segunda Guerra Mundial (Portugal neutro; Açores com bases aliadas desde 1943)", r: null, f: "história de Portugal" },
+  { a: 1957, z: 1958, t: "Erupção dos Capelinhos (Faial), com emigração açoriana para os EUA", r: /a[cç]ores|miguel|terceira|faial|ponta garça|vila franca|ponta delgada/i, f: "história dos Açores" },
+  { a: 1961, z: 1974, t: "Guerra Colonial portuguesa", r: null, f: "história de Portugal" },
+  { a: 1974, t: "Revolução de 25 de Abril", r: null, f: "história de Portugal" },
+  { a: 1980, t: "Sismo de 1 de Janeiro nos Açores (Terceira, Graciosa e São Jorge)", r: /a[cç]ores|miguel|terceira|ponta garça|vila franca|ponta delgada/i, f: "história dos Açores" }
+];
+function contextoDe(i) {
+  const p = P[i]; if (oculto(p)) return "";
+  const b = p.b && p.b.y; if (!b) return "";
+  const f = Math.min((p.d && p.d.y) || b + 80, b + 100);
+  const locais = [p.b && p.b.l, p.d && p.d.l, ...p.ev.map(e => e.l)].filter(Boolean).join(" | ");
+  const L = CTX.filter(c => (c.z || c.a) >= b && c.a <= f && (c.r ? c.r.test(locais) : true))
+    .map(c => ({ c, loc: c.r ? 0 : 1, idade: Math.max(c.a, b) - b })).sort((x, y) => x.loc - y.loc || x.c.a - y.c.a).slice(0, 6).sort((x, y) => x.c.a - y.c.a);
+  if (!L.length) return "";
+  const b0 = b;
+  return `<h3>Contexto histórico</h3><p class="peq">Acontecimentos do tempo e dos lugares desta pessoa. Não são factos registados sobre ela.</p>` + L.map(({ c, idade }) => `<div class="dado"><i>${c.a}${c.z ? "–" + c.z : ""}</i><span>${esc(c.t)}${b0 ? ` <small>(${c.a < b0 ? "em curso quando nasceu" : idade ? "aos " + idade + " anos" : "no ano do nascimento"})</small>` : ""}</span></div>`).join("");
+}
+
+/* ---------- completude da ficha ---------- */
+const CRIT = [["nome", 2, p => p.n], ["ano de nascimento", 3, p => p.b && p.b.y], ["local de nascimento", 2, p => p.b && p.b.l], ["pais", 3, p => p.p.length],
+  ["data de morte", 2, p => p.v || (p.d && (p.d.y || p.d.d))], ["local de morte", 1, p => p.v || !p.d || p.d.l || !(p.d.y || p.d.d)], ["profissão", 1, p => p.o], ["fotografia", 1, p => p.f.length]];
+function lacunasDe(i) {
+  const p = P[i], falta = CRIT.filter(c => !c[2](p)), tot = CRIT.reduce((a, c) => a + c[1], 0);
+  return { falta: falta.map(c => c[0]), pct: Math.round(100 * (1 - falta.reduce((a, c) => a + c[1], 0) / tot)) };
+}
+function completudeHtml(i) {
+  const l = lacunasDe(i);
+  return `<div class="compl" title="Quanto da ficha tem dados de fonte (nome, nascimento, pais, morte, profissão, foto)"><div class="cbar"><i style="width:${l.pct}%"></i></div><small>Ficha ${l.pct}% completa${l.falta.length ? " · falta: " + esc(l.falta.join(", ")) : ""}</small></div>`;
+}
+
 function ficha(i) {
   const p = P[i], a = $("#ficha"), oc = oculto(p);
   let h = `<button class="fechar" title="Fechar">×</button>`;
@@ -142,6 +192,7 @@ function ficha(i) {
   h += `<h2>${esc(nome(p))}</h2><div class="vida">${anos(p) || (oc ? "Pessoa possivelmente viva" : "")}</div>`;
   h += state.rel ? htmlV(i) : "";
   if (p.k === "quental:I86") h += `<a class="btn pessoal-lk" href="https://coolio1.github.io/" target="_blank" rel="noopener">Página pessoal ↗</a>`;
+  if (!oc) h += completudeHtml(i);
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
@@ -156,6 +207,7 @@ function ficha(i) {
   const irm = [...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i);
   h += g("Irmãos", irm.sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999)));
   if (!oc) {
+    h += contextoDe(i);
     if (p.nt.length) h += `<h3>Notas</h3>` + p.nt.map(t => `<div class="nota">${esc(t)}</div>`).join("");
     if (p.f.length > (f ? 0 : 0)) h += `<h3>Fotografias</h3><div class="galeria">` + p.f.map(x => `<img src="fotos/${x[0]}" title="${esc(x[1])}" alt="${esc(x[1])}" data-g="${x[0]}">`).join("") + `</div>`;
   }
@@ -338,6 +390,12 @@ function desenharMapa() {
   P.forEach(p => { if (oculto(p)) return;
     const add = (e, rot) => { if (e && e.c) { const k = e.c.join(","); (pts[k] = pts[k] || { c: e.c, l: e.l, g: [] }).g.push([p, rot]); } };
     add(p.b, "nasceu"); add(p.d, "morreu"); p.ev.forEach(e => add(e, (TIPO[e.t] || "evento").toLowerCase())); });
+  const est = {};
+  P.forEach(p => { const e = locEst(p.i); if (e) { const k = e.c.join(","); (est[k] = est[k] || { c: e.c, l: e.l, g: [] }).g.push(p); } });
+  Object.values(est).forEach(o => {
+    const m = L.circleMarker(o.c, { radius: Math.min(22, 5 + Math.sqrt(o.g.length) * 3), color: "#b4527b", weight: 2, dashArray: "4 4", fillColor: "#b4527b", fillOpacity: .08 }).addTo(camada);
+    m.bindPopup(`<b>${esc(o.l)}</b> · nascimentos estimados (${o.g.length})<br><small>Local provável: os irmãos nasceram aqui. Não é facto de fonte.</small><br>` + o.g.slice(0, 14).map(p => `<span class="lk" data-p="${p.i}">${esc(nome(p))}</span>`).join("<br>"));
+  });
   Object.values(pts).forEach(o => {
     const m = L.circleMarker(o.c, { radius: Math.min(26, 6 + Math.sqrt(o.g.length) * 3), color: "#1d5576", weight: 2, fillColor: "#b4527b", fillOpacity: .6 }).addTo(camada);
     m.bindPopup(`<b>${esc(o.l)}</b> (${o.g.length})<br>` + o.g.slice(0, 14).map(([p, r]) => `<span class="lk" data-p="${p.i}">${esc(nome(p))}</span> <small>${r}</small>`).join("<br>") + (o.g.length > 14 ? "<br>…" : ""));
@@ -369,7 +427,58 @@ function estatisticas() {
   const loc = cont(P.filter(p => !oculto(p) && p.b && p.b.l).map(p => p.b.l.split(/[-,]/)[0].trim()));
   const sx = cont(P.map(p => p.s === "M" ? "Homens" : p.s === "F" ? "Mulheres" : "Sem indicação"));
   $("#stats").innerHTML = `<div class="kpis"><div class="kpi"><b>${P.length}</b>pessoas</div><div class="kpi"><b>${P.filter(p => p.f.length).length}</b>com fotografias</div><div class="kpi"><b>${geracoes}</b>gerações (maior linha)</div><div class="kpi"><b>${DATA.unioes.length}</b>casamentos com data ou local</div><div class="kpi"><b>${P.filter(p => p.b && p.b.y).length}</b>com ano de nascimento</div></div>`
-    + barras("Apelidos mais frequentes", cont(P.map(apelido)), 14) + barras("Locais de nascimento", loc, 12) + colunas("Nascimentos por década", dec) + barras("Sexo", sx);
+    + barras("Apelidos mais frequentes", cont(P.map(apelido)), 14) + barras("Locais de nascimento", loc, 12) + colunas("Nascimentos por década", dec) + barras("Sexo", sx) + estatMais(cont);
+}
+function estatMais(cont) {
+  const V = P.filter(p => !oculto(p)), med = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : 0;
+  const prim = p => (p.n || "").split(/\s+/)[0];
+  const nomes = cont(V.filter(p => p.s === "M").map(prim)).slice(0, 10), nomesF = cont(V.filter(p => p.s === "F").map(prim)).slice(0, 10);
+  const idades = V.filter(p => p.b && p.b.y && p.d && p.d.y && !p.v && p.d.y >= p.b.y && p.d.y - p.b.y <= 110);
+  const sec = {}; idades.forEach(p => { const k = "Séc. " + (Math.floor(p.b.y / 100) + 1); (sec[k] = sec[k] || []).push(p.d.y - p.b.y); });
+  const idSec = Object.entries(sec).sort().map(([k, a]) => [`${k} (${a.length})`, med(a)]);
+  const fil = []; P.forEach(a => a.u.forEach(ub => { if (ub <= a.i) return; const c = a.c.filter(x => P[ub].c.includes(x)).length; if (c) fil.push(c); }));
+  const nf = cont(fil.map(c => c >= 8 ? "8 ou mais" : String(c))).sort((x, y) => parseInt(x[0]) - parseInt(y[0]));
+  const porGer = { M: [], F: [] }; V.forEach(p => { if (!(p.b && p.b.y)) return; p.p.forEach(q => { const q2 = P[q]; if (q2.b && q2.b.y && p.b.y > q2.b.y && p.b.y - q2.b.y < 60) (q2.s === "F" ? porGer.F : porGer.M).push(p.b.y - q2.b.y); }); });
+  const reg = x => (x || "").split(",").pop().trim();
+  const lm = cont(V.filter(p => p.d && p.d.l).map(p => reg(p.d.l))), ln = cont(V.filter(p => p.b && p.b.l).map(p => reg(p.b.l)));
+  const lmort = cont(V.filter(p => p.d && p.d.l).map(p => p.d.l.split(/[-,]/)[0].trim()));
+  return barras("Nomes de homens mais frequentes", nomes, 10) + barras("Nomes de mulheres mais frequentes", nomesF, 10)
+    + barras("Idade média ao falecer, por século de nascimento (n)", idSec, 8)
+    + barras("Filhos por casal (só casais com filhos registados)", nf, 9) + `<div class="cx"><h2>Entre gerações</h2><div class="dado"><i>Idade do pai ao nascer um filho</i><span>${med(porGer.M)} anos (${porGer.M.length} casos)</span></div><div class="dado"><i>Idade da mãe ao nascer um filho</i><span>${med(porGer.F)} anos (${porGer.F.length} casos)</span></div><div class="dado"><i>Média de filhos por casal</i><span>${med(fil)} (${fil.length} casais com filhos registados)</span></div></div>`
+    + barras("Onde morreram (local)", lmort, 12) + barras("Região ou país de morte", lm, 10) + barras("Região ou país de nascimento", ln, 10);
+}
+
+/* ---------- neste dia ---------- */
+const MES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+function diaMes(s) {
+  const m = /^(\d{1,2})\s+(?:de\s+)?([A-Za-zçÇ]+)/.exec(s || ""); if (!m) return null;
+  const mi = MES_C.indexOf(m[2].slice(0, 3).toLowerCase()); const d = +m[1];
+  return mi < 0 || d < 1 || d > 31 ? null : [mi, d];
+}
+function eventosDoAno() {
+  const L = [], add = (e, i, txt, sim) => { const dm = diaMes(e && e.d); if (dm) L.push({ m: dm[0], d: dm[1], y: e.y || null, i, txt, l: e.l || "", sim }); };
+  P.forEach(p => { if (oculto(p)) return;
+    add(p.b, p.i, "nasceu", "★"); add(p.d, p.i, "faleceu", "†");
+    p.ev.forEach(e => add(e, p.i, ({ CHR: "foi baptizado(a)", BURI: "foi sepultado(a)", EMIG: "emigrou", MARR: "casou" })[e.t] || (TIPO[e.t] || "evento").toLowerCase(), "·")); });
+  DATA.unioes.forEach(u => { if (u.m && !oculto(P[u.a]) && !oculto(P[u.b])) add(u.m, u.a, "casou com " + nome(P[u.b]), "⚭"); });
+  return L;
+}
+const DIA = { m: new Date().getMonth(), d: new Date().getDate() };
+function nesteDia() {
+  const L = eventosDoAno(), hoje = new Date(), ano0 = hoje.getFullYear();
+  const mostra = (m, d) => L.filter(x => x.m === m && x.d === d).sort((a, b) => (a.y || 9999) - (b.y || 9999));
+  const linhaEv = x => `<div class="e" data-s="${x.sim}"><span>${x.y ? `<b>${x.y}</b> · ` : ""}${lk(x.i)} ${esc(x.txt)}${x.l ? " em " + esc(x.l) : ""}${x.y ? ` <small>(há ${ano0 - x.y} anos)</small>` : ""}</span></div>`;
+  const hojeEv = mostra(DIA.m, DIA.d);
+  let h = `<h2>Neste dia <small>quem nasceu, casou ou faleceu a cada data</small></h2><div class="cx"><div class="barra"><select id="diaM" aria-label="Mês">${MES_L.map((n, k) => `<option value="${k}"${k === DIA.m ? " selected" : ""}>${n}</option>`).join("")}</select><select id="diaD" aria-label="Dia">${Array.from({ length: 31 }, (_, k) => `<option${k + 1 === DIA.d ? " selected" : ""}>${k + 1}</option>`).join("")}</select><button id="diaHoje">Hoje</button></div>`
+    + `<h2>${DIA.d} de ${MES_L[DIA.m]}</h2>` + (hojeEv.length ? `<div class="evs">${hojeEv.map(linhaEv).join("")}</div>` : `<p>Sem registos de datas completas para este dia.</p>`) + `</div>`;
+  const prox = []; for (let k = 1; k <= 30; k++) { const t = new Date(ano0, hoje.getMonth(), hoje.getDate() + k); mostra(t.getMonth(), t.getDate()).forEach(x => prox.push([k, t, x])); }
+  h += `<div class="cx"><h2>Nos próximos 30 dias</h2>` + (prox.length ? `<div class="evs">${prox.map(([k, t, x]) => `<div class="e" data-s="${x.sim}"><span><b>${t.getDate()} ${MES_C[t.getMonth()]}</b> · ${lk(x.i)} ${esc(x.txt)}${x.y ? ` <small>(${x.y})</small>` : ""}</span></div>`).join("")}</div>` : "<p>Nenhuma data completa nos próximos 30 dias.</p>") + `</div>`
+    + `<div class="cx"><h2>Datas conhecidas por mês</h2><p>${MES_L.map((n, k) => `${n}: <b>${L.filter(x => x.m === k).length}</b>`).join(" · ")}. Só entram datas com dia e mês.</p></div>`;
+  $("#dia").innerHTML = h;
+  $("#diaM").onchange = e => { DIA.m = +e.target.value; nesteDia(); };
+  $("#diaD").onchange = e => { DIA.d = +e.target.value; nesteDia(); };
+  $("#diaHoje").onclick = () => { DIA.m = hoje.getMonth(); DIA.d = hoje.getDate(); nesteDia(); };
 }
 
 /* ---------- fontes e lacunas ---------- */
@@ -379,6 +488,8 @@ function notas() {
   $("#notas").innerHTML = `<div class="cx"><h2>Fontes usadas</h2><div class="dado"><i>MyHeritage</i><span>Árvores «Quental» (433 pessoas) e «VirginioPacheco» (250), exportadas em GEDCOM; fotografias do site de família.</span></div><div class="dado"><i>Livro de família</i><span>Relatório de 2018 (Luis Alberto Pacheco Quental), usado para confrontar dados.</span></div><div class="dado"><i>Folha «Família Quental»</i><span>Manuscrito de c. 1998–99 com filhos, netos e idades.</span></div><div class="dado"><i>Arvore genealogica.xls</i><span>Lado materno (Oliveira Ferreira, Carreira e Silva) e profissões.</span></div><div class="dado"><i>Avós Hermano e Ilda</i><span>Legendas da apresentação de 2011 (Foz do Arelho, Bela Vista).</span></div><div class="dado"><i>PDFs da família</i><span>Ementa do casamento (1966), discurso de 2016, Anuário da Universidade do Porto 1958-59, Récita do Liceu, artigo do Hawaii Tribune-Herald (2019).</span></div><div class="dado"><i>Notas de família</i><span>Emails de familiares (2018–2023) e quadro dos descendentes de Agostinho e Isabel (2023).</span></div><div class="dado"><i>Geneanet e Geneall</i><span>Árvores de membros (eliseumanuel, tavaressilva) e fichas, lidas em Dezembro de 2026.</span></div><div class="dado"><i>Índice de passaportes</i><span>Ponta Garça–Havai 1879–1883 (R. DeMello).</span></div><div class="dado"><i>Imprensa e arquivos</i><span>Diário do Governo, Câmara de Vila Franca do Campo, Arquivo Histórico da Presidência da República.</span></div></div></div>`
     + `<div class="cx"><h2>Divergências entre fontes</h2>` + (DATA.divergencias.length ? DATA.divergencias.map(d => `<div class="nota"><b>${esc(d.nome)}</b> — ${esc(d.campo)}: ${d.valores.map(esc).join(" ≠ ")} <small>(${esc(d.fonte)})</small>${d.decidido ? `<br><small>Decidido: ${esc(d.decidido)}</small>` : ""}</div>`).join("") : "Nenhuma.") + `</div>`
     + `<div class="cx"><h2>Pistas por confirmar</h2><p>Níveis: P registo paroquial ou civil visto; S obra com fonte citada; T árvore de membro ou memória familiar.</p>` + (DATA.pistas || []).map(x => `<div class="nota"><b>${esc(x.alvo)}</b> <small>[${esc(x.nivel)} · ${esc(x.estado)}]</small><br>${esc(x.facto)}${/^https?:/.test(x.url) ? ` <small><a href="${esc(x.url)}" target="_blank" rel="noopener">fonte</a></small>` : ""}</div>`).join("") + `</div>`
+    + (() => { const asc = ascend(EU); const L = [...asc.keys()].filter(i => !oculto(P[i])).map(i => ({ i, g: asc.get(i), ...lacunasDe(i) })).filter(x => x.falta.length).sort((a, b) => a.pct - b.pct || a.g - b.g).slice(0, 40);
+      return `<div class="cx"><h2>Antepassados com ficha mais incompleta</h2><p>Ordenados pelo que falta (nome, nascimento, pais, morte, profissão, foto). Os mais úteis para quem tiver registos ou memórias.</p><div class="grelha">` + L.map(x => `<div class="pc" data-p="${x.i}"><div class="av ${classe(P[x.i])}" style="aspect-ratio:3/1">${inicial(P[x.i])}</div><div class="tx"><b>${esc(nome(P[x.i]))}</b><span>${x.pct}% · falta ${esc(x.falta.slice(0, 3).join(", "))}</span></div></div>`).join("") + `</div></div>`; })()
     + `<div class="cx"><h2>Ramos por completar</h2><p>${semData} pessoas sem ano de nascimento. Antepassados sem pais registados (pontos de partida para pesquisa):</p><div class="grelha">` + semPais.slice(0, 60).map(p => `<div class="pc" data-p="${p.i}"><div class="av ${classe(p)}" style="aspect-ratio:3/1">${inicial(p)}</div><div class="tx"><b>${esc(nome(p))}</b><span>${esc(anos(p)) || "sem datas"}</span></div></div>`).join("") + `</div></div>`;
   $("#notas").querySelectorAll(".pc").forEach(d => d.onclick = () => ficha(+d.dataset.p));
 }
@@ -761,8 +872,8 @@ function rioFoco() {
 function mudarVista(v) {
   state.vista = v;
   document.querySelectorAll(".vista").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  if (v === "rio") rio(); else if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
+  document.querySelectorAll("#abas button").forEach(b => { b.classList.toggle("on", b.dataset.v === v); if (b.dataset.v === v && b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+  if (v === "rio") rio(); else if (v === "arvore") desenhar(true); else if (v === "pessoas") listaPessoas(); else if (v === "mapa") desenharMapa(); else if (v === "tempo") cronologia(); else if (v === "dia") nesteDia(); else if (v === "stats") estatisticas(); else if (v === "biblioteca") biblioteca(); else notas();
 }
 $("#abas").onclick = e => { const b = e.target.closest("button"); if (b) mudarVista(b.dataset.v); };
 $("#rel").onchange = e => { state.rel = e.target.checked; mudarVista(state.vista); if (!$("#ficha").hidden && state.foco != null) ficha(state.foco); };
@@ -781,7 +892,7 @@ document.addEventListener("click", e => { const pc = e.target.closest(".pc[data-
 const EU = (P.find(p => /^jo[aã]o de medeiros quental$/i.test(p.n) && p.b && p.b.y === 1900) || P.find(p => /nuno/i.test(p.n)) || P[0]).i;
 $("#contagem").textContent = `${P.length} pessoas · ${P.filter(p => p.f.length).length} com fotografias`;
 state.foco = EU;
-const hash = location.hash.slice(1).split(","), vistas = ["rio", "arvore", "pessoas", "mapa", "tempo", "stats", "biblioteca", "notas"];
+const hash = location.hash.slice(1).split(","), vistas = ["rio", "arvore", "pessoas", "mapa", "tempo", "dia", "stats", "biblioteca", "notas"];
 if (hash.includes("claro")) document.body.classList.remove("escuro");
 for (const t of ["t1","t2","t3","t4","t5"]) if (hash.includes(t)) { document.body.classList.remove("escuro","t5"); document.body.classList.add(t); }
 if (hash.includes("escuro")) document.body.classList.remove("t5");

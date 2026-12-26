@@ -7,7 +7,7 @@
 <title>Árvore da família Quental</title>
 <link rel="stylesheet" href="fonts.css?v=18473283">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=c9ed5854">
+<link rel="stylesheet" href="style.css?v=a121da12">
 </head>
 <body>
 <header>
@@ -18,6 +18,7 @@
     <button data-v="pessoas">Pessoas</button>
     <button data-v="mapa">Mapa</button>
     <button data-v="tempo">Cronologia</button>
+    <button data-v="dia">Neste dia</button>
     <button data-v="stats">Estatísticas</button>
     <button data-v="biblioteca">Biblioteca</button>
     <button data-v="notas">Fontes</button>
@@ -52,6 +53,7 @@
   <section id="v-pessoas" class="vista"><div class="conteudo"><h2>Todas as pessoas</h2><div class="barra"><input id="filtro" type="search" placeholder="Filtrar por nome, apelido ou local" aria-label="Filtrar pessoas"><select id="ordem" aria-label="Ordenar por"><option value="n">Nome</option><option value="b">Ano de nascimento</option></select><label class="chk"><input type="checkbox" id="soFotos"> Só com fotos</label></div><div id="lista" class="grelha"></div></div></section>
   <section id="v-mapa" class="vista"><div id="mapa"></div></section>
   <section id="v-tempo" class="vista"><div class="conteudo" id="tempo"></div></section>
+  <section id="v-dia" class="vista"><div class="conteudo" id="dia"></div></section>
   <section id="v-stats" class="vista"><div class="conteudo" id="stats"></div></section>
   <section id="v-biblioteca" class="vista"><div class="conteudo" id="biblioteca"></div></section>
   <section id="v-notas" class="vista"><div class="conteudo" id="notas"></div></section>
@@ -60,7 +62,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=c1051c1c"></script>
+<script src="data.enc.js?v=3bf78712"></script>
 <script>
 document.getElementById("cadf").onsubmit = async e => {
   e.preventDefault();
@@ -71,7 +73,7 @@ document.getElementById("cadf").onsubmit = async e => {
     window.CHAVE = k; window.COMENT = { url: "https://cdipvveaoqaddzyjgalp.supabase.co", chave: "sb_publishable_rcNgnVpWwMDcZIlP_lRtJg_sITJ-gKw" };
     const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
     const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
-    const a = document.createElement("script"); a.src = "app.js?v=05c34e36"; document.body.appendChild(a);
+    const a = document.createElement("script"); a.src = "app.js?v=8b4a38ea"; document.body.appendChild(a);
     document.getElementById("cad").remove();
   } catch (x) { er.textContent = "Palavra-passe errada."; }
 };

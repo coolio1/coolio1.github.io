@@ -225,3 +225,7 @@ body.t4 .pessoal,body.t5 .pessoal{color:#ffffffc4}body.t4 .pessoal:hover,body.t5
 @media(min-width:761px){header{gap:18px}#busca{width:170px}.ferr{gap:0 10px}.marca small{display:none}}
 @media(max-width:760px){header{position:relative}.ferr{position:static;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center}.ferr #busca{grid-column:1;grid-row:1 / 3;flex:none;width:100%;height:34px}.ferr .chk{grid-column:2;font-size:12px;line-height:1.35}.ferr #tema{position:absolute;top:8px;right:12px;width:30px;height:30px}.marca{padding-right:44px}}
 .incerto{color:var(--realce);font-style:italic;font-size:.9em}
+
+.compl{margin:6px 0 12px}.compl small{color:var(--tx2,#777);font-size:12px}.cbar{height:6px;border-radius:3px;background:var(--linha);overflow:hidden;margin-bottom:4px}.cbar i{display:block;height:100%;background:var(--ocre)}
+@media(min-width:761px) and (max-width:1560px){nav button{padding:0 4px;font-size:13.5px}header{gap:12px}.ferr .chk{font-size:12px}}
+.peq{font-size:12.5px;color:var(--suave);margin:-4px 0 8px}
