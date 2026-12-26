@@ -181,7 +181,24 @@ function lacunasDe(i) {
 }
 function completudeHtml(i) {
   const l = lacunasDe(i);
-  return `<div class="compl" title="Quanto da ficha tem dados de fonte (nome, nascimento, pais, morte, profissão, foto)"><div class="cbar"><i style="width:${l.pct}%"></i></div><small>Ficha ${l.pct}% completa${l.falta.length ? " · falta: " + esc(l.falta.join(", ")) : ""}</small></div>`;
+  return `<div class="compl" title="Quanto da ficha tem dados de fonte (nome, nascimento, pais, morte, profissão, foto)"><div class="cbar"><i style="width:${l.pct}%"></i></div><small>Dados de base: ${l.pct}%${l.falta.length ? " · falta: " + esc(l.falta.join(", ")) : ""}</small></div>`;
+}
+
+// Resumo em prosa gerado só com os dados da ficha (nada inventado); datas e locais só quando existem.
+function resumoDe(i) {
+  const p = P[i], m = p.s === "F", pt = [];
+  const dd = d => /^\d/.test(d) ? "em " + d : d.charAt(0).toLowerCase() + d.slice(1), dl = e => e ? [e.d && dd(e.d), e.l && ("em " + e.l)].filter(Boolean).join(", ") : "";
+  const nomes = a => { const n = a.map(x => nome(P[x])); return n.length > 1 ? n.slice(0, -1).join(", ") + " e " + n[n.length - 1] : n[0] || ""; };
+  const fl = (m ? "Filha de " : "Filho de ") + nomes(p.p);
+  if (p.b) pt.push("Nasceu " + dl(p.b) + (p.p.length ? ", " + fl.charAt(0).toLowerCase() + fl.slice(1) : "") + ".");
+  else if (p.p.length) pt.push(fl + ".");
+  if (p.o) pt.push("Foi " + p.o.charAt(0).toLowerCase() + p.o.slice(1).replace(/\.$/, "") + ".");
+  p.u.forEach(u => { const un = DATA.unioes.find(x => (x.a === i && x.b === u) || (x.b === i && x.a === u)); pt.push("Casou com " + nome(P[u]) + (un && un.m ? " " + dl(un.m) : "") + "."); });
+  if (p.c.length) pt.push("Teve " + p.c.length + (p.c.length === 1 ? (P[p.c[0]].s === "F" ? " filha registada: " : " filho registado: ") : " filhos registados: ") + nomes(p.c.slice().sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999))) + ".");
+  const irm = [...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i);
+  if (irm.length) pt.push((irm.length === 1 ? "Tinha 1 irmão registado." : "Tinha " + irm.length + " irmãos registados."));
+  if (p.d) pt.push("Faleceu " + dl(p.d) + ".");
+  return pt.length > 1 ? pt.join(" ") : "";
 }
 
 function ficha(i) {
@@ -195,6 +212,7 @@ function ficha(i) {
   if (!oc) h += completudeHtml(i);
   if (oc) h += `<div class="nota">Datas, locais e fotos de pessoas que podem estar vivas estão ocultos. Activa «Mostrar vivos» no topo para os veres.</div>`;
   else {
+    { const rs = resumoDe(i); if (rs) h += `<h3>Resumo</h3><div class="nota resumo">${esc(rs)}</div>`; }
     h += `<h3>Vida</h3>` + linha("Nascimento", evtxt(p.b)) + linha("Morte", evtxt(p.d)) + linha("Profissão", esc(p.o));
     h += derivadas(i);
     const ev = p.ev.filter(e => e.d || e.l || e.x);
@@ -208,6 +226,7 @@ function ficha(i) {
   h += g("Irmãos", irm.sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999)));
   if (!oc) {
     if (p.nt.length) h += `<h3>Notas</h3>` + p.nt.map(t => `<div class="nota">${esc(t)}</div>`).join("");
+    if (p.mc && p.mc.length) h += `<h3>Nas fontes</h3>` + p.mc.map(([f, t]) => `<div class="nota"><em>${esc(f)}</em><br>${esc(t)}</div>`).join("");
     if (p.f.length > (f ? 0 : 0)) h += `<h3>Fotografias</h3><div class="galeria">` + p.f.map(x => `<img src="fotos/${x[0]}" title="${esc(x[1])}" alt="${esc(x[1])}" data-g="${x[0]}">`).join("") + `</div>`;
   }
   if (p.t) h += `<div class="nota">Nível T: só consta numa árvore de membro do Geneanet, sem fontes primárias. Tratar como pista, não como facto.</div>`;
