@@ -229,3 +229,5 @@ body.t4 .pessoal,body.t5 .pessoal{color:#ffffffc4}body.t4 .pessoal:hover,body.t5
 .compl{margin:6px 0 12px}.compl small{color:var(--tx2,#777);font-size:12px}.cbar{height:6px;border-radius:3px;background:var(--linha);overflow:hidden;margin-bottom:4px}.cbar i{display:block;height:100%;background:var(--ocre)}
 @media(min-width:761px) and (max-width:1560px){nav button{padding:0 4px;font-size:13.5px}header{gap:12px}.ferr .chk{font-size:12px}}
 .peq{font-size:12.5px;color:var(--suave);margin:-4px 0 8px}
+.conf{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.conf .btn{padding:4px 10px;font-size:12px}
+.duv-p{margin:14px 0;padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.25)}.duv-p>b{cursor:pointer;text-decoration:underline}

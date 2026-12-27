@@ -225,7 +225,7 @@ function ficha(i) {
   const irm = [...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i);
   h += g("Irmãos", irm.sort((x, y) => (ano(P[x].b) || 9999) - (ano(P[y].b) || 9999)));
   if (!oc) {
-    if (p.nt.length) h += `<h3>Notas</h3>` + p.nt.map(t => `<div class="nota">${esc(t)}</div>`).join("");
+    if (p.nt.length) h += `<h3>Notas</h3>` + p.nt.map((t, n) => `<div class="nota">${esc(t)}${EH_DUVIDA.test(t) ? confBotoes(i, n) : ""}</div>`).join("");
     if (p.mc && p.mc.length) h += `<h3>Nas fontes</h3>` + p.mc.map(([f, t]) => `<div class="nota"><em>${esc(f)}</em><br>${esc(t)}</div>`).join("");
     if (p.f.length > (f ? 0 : 0)) h += `<h3>Fotografias</h3><div class="galeria">` + p.f.map(x => `<img src="fotos/${x[0]}" title="${esc(x[1])}" alt="${esc(x[1])}" data-g="${x[0]}">`).join("") + `</div>`;
   }
@@ -234,6 +234,23 @@ function ficha(i) {
   h += `<div style="margin-top:26px"><button class="verarv btn" data-p="${i}">Ver na árvore</button> <button class="centrar btn" data-p="${i}">Centrar o Rio nesta pessoa</button></div>`;
   h += comentariosHtml(i);
   a.innerHTML = h; a.hidden = false; $("main").classList.add("comficha"); comCarrega(i);
+}
+/* ---------- dúvidas por confirmar: botões que preenchem o comentário da ficha ---------- */
+const EH_DUVIDA = /por confirmar/i;
+function confBotoes(i, n) { return `<div class="conf"><small>Sabes? </small><button class="btn conf-b" data-p="${i}" data-n="${n}" data-m="c">Confirmo</button><button class="btn conf-b" data-p="${i}" data-n="${n}" data-m="e">Está errado</button><button class="btn conf-b" data-p="${i}" data-n="${n}" data-m="x">Acrescentar / corrigir</button></div>`; }
+function confPreenche(i, n, m) {
+  if (state.foco !== i || $("#ficha").hidden) { state.foco = i; ficha(i); }
+  const t = $("#comTexto"); if (!t) return; /* sem comentários (versão local): a ficha abre na mesma */
+  const cit = (P[i].nt[n] || "").replace(/\s+/g, " ").slice(0, 110);
+  t.value = ({ c: "Confirmo: ", e: "Está errado: ", x: "Sobre: " })[m] + "«" + cit + (cit.length >= 110 ? "…" : "") + "» " + ({ c: "", e: "O correcto é: ", x: "Acrescento: " })[m];
+  $("#coment").scrollIntoView({ block: "center" }); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+}
+function duvidasPorPessoa() { return P.filter(p => !oculto(p)).map(p => ({ p, d: p.nt.map((t, n) => [n, t]).filter(([, t]) => EH_DUVIDA.test(t)) })).filter(x => x.d.length); }
+function painelDuvidas() {
+  const L = duvidasPorPessoa(), asc = ascend(EU), tot = L.reduce((a, x) => a + x.d.length, 0);
+  L.sort((a, b) => (asc.has(a.p.i) ? asc.get(a.p.i) : 99) - (asc.has(b.p.i) ? asc.get(b.p.i) : 99));
+  return `<div class="cx" id="duvidas"><h2>Por confirmar: ajuda a família (${tot} dúvidas em ${L.length} pessoas)</h2><p>Cada nota abaixo foi lida em registos antigos ou numa árvore e ainda não está confirmada. Se sabes, carrega em «Confirmo», «Está errado» ou «Acrescentar / corrigir»: abre-se a ficha com o comentário já preenchido, só tens de acrescentar o teu nome e enviar. Os mais próximos de nós primeiro.</p>`
+    + L.map(x => `<div class="duv-p"><b class="lk" data-p="${x.p.i}">${esc(nome(x.p))}</b> <small>${esc(anos(x.p))}</small>` + x.d.map(([n, t]) => `<div class="nota">${esc(t.length > 420 ? t.slice(0, 420) + "…" : t)}${confBotoes(x.p.i, n)}</div>`).join("") + `</div>`).join("") + `</div>`;
 }
 /* ---------- comentários (cifrados no navegador; o servidor só guarda texto cifrado) ---------- */
 const b64 = u8 => btoa(String.fromCharCode(...u8)), deb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -267,6 +284,7 @@ async function comEnvia(i) {
   } catch (e) { est.textContent = "Não foi possível enviar. Tenta mais tarde."; }
 }
 document.addEventListener("click", e => {
+  const cb = e.target.closest(".conf-b"); if (cb) { confPreenche(+cb.dataset.p, +cb.dataset.n, cb.dataset.m); return; }
   if (e.target.id === "comEnviar") { comEnvia(+e.target.dataset.p); return; }
   const l = e.target.closest(".lk"); if (l) { irPara(+l.dataset.p); return; }
   if (e.target.closest(".fechar")) { $("#ficha").hidden = true; $("main").classList.remove("comficha"); if (state.vista === "arvore") { ajusta(); aplica(); } }
@@ -503,7 +521,7 @@ function nesteDia() {
 function notas() {
   const semPais = P.filter(p => !p.p.length && p.c.length && !oculto(p)).sort((a, b) => (ano(a.b) || 9999) - (ano(b.b) || 9999));
   const semData = P.filter(p => !(p.b && p.b.y) && !oculto(p)).length;
-  $("#notas").innerHTML = `<div class="cx"><h2>Fontes usadas</h2><div class="dado"><i>MyHeritage</i><span>Árvores «Quental» (433 pessoas) e «VirginioPacheco» (250), exportadas em GEDCOM; fotografias do site de família.</span></div><div class="dado"><i>Livro de família</i><span>Relatório de 2018 (Luis Alberto Pacheco Quental), usado para confrontar dados.</span></div><div class="dado"><i>Folha «Família Quental»</i><span>Manuscrito de c. 1998–99 com filhos, netos e idades.</span></div><div class="dado"><i>Arvore genealogica.xls</i><span>Lado materno (Oliveira Ferreira, Carreira e Silva) e profissões.</span></div><div class="dado"><i>Avós Hermano e Ilda</i><span>Legendas da apresentação de 2011 (Foz do Arelho, Bela Vista).</span></div><div class="dado"><i>PDFs da família</i><span>Ementa do casamento (1966), discurso de 2016, Anuário da Universidade do Porto 1958-59, Récita do Liceu, artigo do Hawaii Tribune-Herald (2019).</span></div><div class="dado"><i>Notas de família</i><span>Emails de familiares (2018–2023) e quadro dos descendentes de Agostinho e Isabel (2023).</span></div><div class="dado"><i>Geneanet e Geneall</i><span>Árvores de membros (eliseumanuel, tavaressilva) e fichas, lidas em Dezembro de 2026.</span></div><div class="dado"><i>Índice de passaportes</i><span>Ponta Garça–Havai 1879–1883 (R. DeMello).</span></div><div class="dado"><i>Imprensa e arquivos</i><span>Diário do Governo, Câmara de Vila Franca do Campo, Arquivo Histórico da Presidência da República.</span></div></div></div>`
+  $("#notas").innerHTML = painelDuvidas() + `<div class="cx"><h2>Fontes usadas</h2><div class="dado"><i>MyHeritage</i><span>Árvores «Quental» (433 pessoas) e «VirginioPacheco» (250), exportadas em GEDCOM; fotografias do site de família.</span></div><div class="dado"><i>Livro de família</i><span>Relatório de 2018 (Luis Alberto Pacheco Quental), usado para confrontar dados.</span></div><div class="dado"><i>Folha «Família Quental»</i><span>Manuscrito de c. 1998–99 com filhos, netos e idades.</span></div><div class="dado"><i>Arvore genealogica.xls</i><span>Lado materno (Oliveira Ferreira, Carreira e Silva) e profissões.</span></div><div class="dado"><i>Avós Hermano e Ilda</i><span>Legendas da apresentação de 2011 (Foz do Arelho, Bela Vista).</span></div><div class="dado"><i>PDFs da família</i><span>Ementa do casamento (1966), discurso de 2016, Anuário da Universidade do Porto 1958-59, Récita do Liceu, artigo do Hawaii Tribune-Herald (2019).</span></div><div class="dado"><i>Notas de família</i><span>Emails de familiares (2018–2023) e quadro dos descendentes de Agostinho e Isabel (2023).</span></div><div class="dado"><i>Geneanet e Geneall</i><span>Árvores de membros (eliseumanuel, tavaressilva) e fichas, lidas em Dezembro de 2026.</span></div><div class="dado"><i>Índice de passaportes</i><span>Ponta Garça–Havai 1879–1883 (R. DeMello).</span></div><div class="dado"><i>Imprensa e arquivos</i><span>Diário do Governo, Câmara de Vila Franca do Campo, Arquivo Histórico da Presidência da República.</span></div></div></div>`
     + `<div class="cx"><h2>Divergências entre fontes</h2>` + (DATA.divergencias.length ? DATA.divergencias.map(d => `<div class="nota"><b>${esc(d.nome)}</b> — ${esc(d.campo)}: ${d.valores.map(esc).join(" ≠ ")} <small>(${esc(d.fonte)})</small>${d.decidido ? `<br><small>Decidido: ${esc(d.decidido)}</small>` : ""}</div>`).join("") : "Nenhuma.") + `</div>`
     + `<div class="cx"><h2>Pistas por confirmar</h2><p>Níveis: P registo paroquial ou civil visto; S obra com fonte citada; T árvore de membro ou memória familiar.</p>` + (DATA.pistas || []).map(x => `<div class="nota"><b>${esc(x.alvo)}</b> <small>[${esc(x.nivel)} · ${esc(x.estado)}]</small><br>${esc(x.facto)}${/^https?:/.test(x.url) ? ` <small><a href="${esc(x.url)}" target="_blank" rel="noopener">fonte</a></small>` : ""}</div>`).join("") + `</div>`
     + (() => { const asc = ascend(EU); const L = [...asc.keys()].filter(i => !oculto(P[i])).map(i => ({ i, g: asc.get(i), ...lacunasDe(i) })).filter(x => x.falta.length).sort((a, b) => a.pct - b.pct || a.g - b.g).slice(0, 40);
