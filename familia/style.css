@@ -182,26 +182,41 @@ body.t4 header label,body.t5 header label{color:#ffffffd0}
 .leitor iframe{flex:1;border:0;background:#fff}
 .doc small{color:var(--suave,#666)}
 
-/* ---- Rio de Vidas ---- */
-#rioTela{position:absolute;inset:0;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--acento) 14%,transparent),transparent 55%),radial-gradient(ellipse at 95% 100%,color-mix(in srgb,var(--realce) 12%,transparent),transparent 55%),var(--fundo)}
-#v-rio .controlos{top:74px}
-#v-rio .foco{font:600 17px var(--ft-d);color:var(--acento);margin:0 8px 0 2px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rioLeg{position:absolute;left:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;max-width:calc(100% - 28px);background:color-mix(in srgb,var(--papel) 94%,transparent);border:1px solid var(--linha);border-radius:14px;padding:8px 14px;font-size:12.5px;color:var(--suave);box-shadow:var(--sombra-s);pointer-events:none}
-#rioLeg b{color:var(--tinta);font-weight:600}
-#rioLeg span{display:flex;align-items:center;gap:6px;white-space:nowrap}
-#rioLeg i{width:22px;height:10px;border-radius:5px;display:inline-block}
-#rioLeg i.rajado{background:repeating-linear-gradient(135deg,var(--suave) 0 3px,transparent 3px 6px)}
-#rioLeg i.anel{width:11px;height:11px;border-radius:50%;border:2px solid var(--ocre);background:var(--papel)}
-#rioTip{position:absolute;z-index:6;display:flex;gap:12px;align-items:center;width:max-content;max-width:320px;background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:10px 14px 10px 10px;box-shadow:var(--sombra);pointer-events:none}
-#rioTip[hidden]{display:none}
-#rioTip img,#rioTip .ini{width:54px;height:54px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font:600 26px var(--ft-d)}
-#rioTip b{display:block;font:700 18px/1.15 var(--ft-d)}
-#rioTip span{display:block;font-size:13px;color:var(--suave)}
-#rioTip em{display:block;font-size:11.5px;color:var(--acento);margin-top:4px;font-style:normal}
-#rioDica{position:absolute;left:50%;top:128px;transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:9px 18px;border-radius:999px;font-size:13px;max-width:calc(100% - 28px);text-align:center;box-shadow:var(--sombra);transition:opacity .6s,transform .6s;pointer-events:none}
-#rioDica.fora{opacity:0;transform:translate(-50%,-8px)}
-.soMovel{display:none}
-@media(max-width:760px){#v-rio .controlos{top:8px;width:calc(100% - 16px);max-width:none;flex-wrap:wrap;justify-content:center;border-radius:18px;padding:6px 8px}#v-rio .controlos .foco{display:none}.soMovel{display:inline-block}#rioLeg{display:none;font-size:11px;padding:6px 10px}#rioLeg.aberta{display:flex}#rioDica{top:auto;bottom:70px;border-radius:16px;padding:8px 14px;font-size:12px}}
+/* ---- O Tronco ---- */
+#v-tronco{overflow:hidden}
+#v-tronco .controlos{top:8px}
+#v-tronco .foco{font:600 17px var(--ft-d);color:var(--acento);margin:0 8px 0 2px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#troncoCorpo{position:absolute;inset:66px 0 0 0;display:flex;gap:12px;padding:0 14px 14px}
+#troncoRolo{flex:1;min-width:0;overflow:auto;display:flex}
+#troncoSvg{flex:none;margin:auto}
+#troncoLado{width:320px;flex:none;overflow:auto;align-self:flex-start;max-height:100%}
+#troncoPainel{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:20px 22px;box-shadow:var(--sombra)}
+#troncoPainel h2{font:700 27px/1.15 var(--ft-d);margin:0}
+#troncoPainel .quando{color:var(--ocre);font-weight:700;margin-top:6px}
+#troncoPainel p{margin:10px 0 0;line-height:1.5}
+#troncoPainel .junto{color:var(--suave);font-size:14px}
+#troncoPainel .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#troncoLado .dica{font-size:13px;color:var(--suave);line-height:1.5;margin:12px 6px}
+#troncoSvg .casca{fill:color-mix(in srgb,var(--ocre) 24%,var(--papel));stroke:color-mix(in srgb,var(--ocre) 70%,var(--tinta));stroke-width:9}
+#troncoSvg .anel{fill:none;stroke:var(--ocre);stroke-opacity:.3;stroke-width:1}
+#troncoSvg .anel.forte{stroke-opacity:.7;stroke-width:1.8}
+#troncoSvg .marco{fill:none;stroke:var(--realce);stroke-opacity:.45;stroke-width:3;stroke-dasharray:2 6}
+#troncoSvg .filiacao{fill:none;stroke:var(--tinta);stroke-opacity:.16;stroke-width:1.2}
+#troncoSvg .filiacao.viva{stroke-opacity:.8;stroke-width:2}
+#troncoSvg .anoanel{font-size:12px;font-weight:700;fill:var(--tinta)}
+#troncoSvg .vida{cursor:pointer}
+#troncoSvg .traco{fill:none;stroke:var(--acento);stroke-linecap:round}
+#troncoSvg .vida.m .traco{stroke:var(--realce)}
+#troncoSvg .vida.eu .traco{stroke:var(--ocre)}
+#troncoSvg .vida.sel .traco{stroke:var(--tinta)}
+#troncoSvg .vida.fora .traco{stroke-opacity:.55}
+#troncoSvg .vida.incerta .traco{stroke-dasharray:10 8;stroke-linecap:butt}
+#troncoSvg .alvo{fill:none;stroke:transparent;stroke-width:16}
+#troncoSvg .vida text{fill:var(--tinta)}
+#troncoSvg .vida.fora text{fill:var(--suave)}
+#troncoSvg .vida.sel text{font-weight:700}
+#troncoSvg .vida:hover .traco,#troncoSvg .vida:focus-visible .traco{stroke-opacity:1;filter:brightness(1.15)}
+@media(max-width:760px){#v-tronco .controlos{top:8px;width:calc(100% - 16px);max-width:none;flex-wrap:wrap;justify-content:center;border-radius:18px;padding:6px 8px}#v-tronco .controlos .foco{display:none}#troncoCorpo{inset:104px 0 0 0;flex-direction:column;padding:0 8px 8px}#troncoLado{width:auto;align-self:stretch;max-height:36%}}
 
 .pessoal{color:var(--suave);font-size:13.5px;text-decoration:none;white-space:nowrap;padding:6px 4px}.pessoal:hover{color:var(--tinta);text-decoration:underline}
 @media(max-width:1180px){.pessoal{display:none}}
@@ -218,7 +233,7 @@ body.t4 .pessoal,body.t5 .pessoal{color:#ffffffc4}body.t4 .pessoal:hover,body.t5
 .pessoal-lk{display:inline-block;margin:10px 0 0;text-decoration:none}
 
 .controlos button:disabled{opacity:.4;cursor:default}.controlos button:disabled:hover{background:var(--n);color:inherit}
-#v-rio,#v-arvore{overflow:hidden}
+#v-arvore{overflow:hidden}
 .ferr .chk{font-size:13px;line-height:1.2}.ferr #busca{height:32px;padding-top:0;padding-bottom:0}.ferr #tema{width:32px;height:32px}
 
 @media(min-width:761px){.ferr{grid-template-columns:auto auto auto;gap:0 12px;align-items:center}.ferr #busca{grid-column:1;grid-row:1 / 3;height:34px}.ferr #tema{grid-column:3;grid-row:1 / 3}.ferr .chk{grid-column:2;grid-row:auto;font-size:13px;line-height:1.35}header{padding-top:0;padding-bottom:0;min-height:64px}}
