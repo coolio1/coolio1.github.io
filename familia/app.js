@@ -570,6 +570,22 @@ function biblioteca() {
 const TR = { modo: "1", sel: null, foco: null, zoom: 1 }, TR_HOJE = 2026;
 const TR_MARCOS = [[1832, "Guerras Liberais"], [1910, "República"], [1974, "25 de Abril"]];
 
+/* ano de nascimento para desenhar: o registado, a estimativa da ficha ou, na falta delas, geração a geração */
+let TR_ANOS = null;
+function trAnos() {
+  if (TR_ANOS) return TR_ANOS;
+  const a = P.map((p, i) => { if (ano(p.b)) return [ano(p.b), false]; const e = estNasc(i); return e ? [e[0], true] : ano(p.d) ? [ano(p.d) - 60, true] : null; });
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    P.forEach((p, i) => {
+      if (a[i]) return;
+      const de = (l, dif) => { const v = l.filter(x => a[x]).map(x => a[x][0] + dif); return v.length ? Math.round(v.reduce((x, y) => x + y) / v.length) : 0; };
+      const y = de(p.p, 30) || de(p.c, -28) || de(p.u, 0) || de([...new Set(p.p.flatMap(x => P[x].c))].filter(x => x !== i), 0);
+      if (y) { a[i] = [Math.min(y, ano(p.d) ? ano(p.d) - 1 : TR_HOJE), true]; mudou = true; }
+    });
+  }
+  return TR_ANOS = a;
+}
 /* pessoas do corte, pela ordem em que dão a volta: ramo do pai, a própria, ramo da mãe */
 function trPessoas(f) {
   const out = [], visto = new Set();
@@ -587,11 +603,19 @@ function trPessoas(f) {
   };
   sobe(f, "", 0);
   return out.map(n => {
-    const p = P[n.i]; let b = ano(p.b), bEst = false;
-    if (!b) { const e = estNasc(n.i); if (e) { b = e[0]; bEst = true; } }
+    const p = P[n.i], [b, bEst] = trAnos()[n.i] || [0, false];
     const d = ano(p.d), vivo = !d && p.v && b > TR_HOJE - 105;
     return b ? { ...n, p, b, bEst, vivo, dEst: !d && !vivo, e: d || (vivo ? TR_HOJE : b + 60) } : null;
   }).filter(Boolean);
+}
+function trRotulos(ns) {
+  const conta = f => ns.reduce((m, n) => m.set(f(n), (m.get(f(n)) || 0) + 1), new Map());
+  const palavras = n => nome(n.p).split(/\s+/).filter(t => !/^(de|da|do|dos|das|e)$/i.test(t));
+  ns.forEach(n => n.rot = curto(n.p));
+  let c = conta(n => n.rot);
+  ns.forEach(n => { const w = palavras(n); if (c.get(n.rot) > 1 && w.length > 2) n.rot = `${w[0]} ${w[1]} ${w[w.length - 1]}`; });
+  c = conta(n => n.rot);
+  ns.forEach(n => { if (c.get(n.rot) > 1) n.rot += ` (${n.bEst ? "c. " : ""}${n.b})`; });
 }
 function trDesenha() {
   const f = state.foco ?? EU, ns = trPessoas(f), svg = $("#troncoSvg");
@@ -603,6 +627,7 @@ function trDesenha() {
   const abre = 0.34, passo = (2 * Math.PI - abre) / Math.max(1, ns.length); // a fenda de baixo leva os anos
   ns.forEach((n, k) => n.ang = Math.PI / 2 + abre / 2 + passo * (k + .5));
   const por = new Map(ns.map(n => [n.i, n]));
+  trRotulos(ns);
   let h = `<circle cx="${C}" cy="${C}" r="${R1 + 5}" class="casca"/>`;
   for (let a = T0 + 10; a <= TR_HOJE; a += 10) h += `<circle cx="${C}" cy="${C}" r="${r(a).toFixed(1)}" class="anel${a % 50 ? "" : " forte"}"/>`;
   TR_MARCOS.filter(m => m[0] > T0).forEach(([a, t]) => h += `<circle cx="${C}" cy="${C}" r="${r(a).toFixed(1)}" class="marco"><title>${a} · ${t}</title></circle>`);
@@ -612,7 +637,7 @@ function trDesenha() {
     const raio = r(n.b), [x1, y1] = pt(n.ang, raio), [x2, y2] = pt(a.ang, raio), volta = a.ang > n.ang ? 1 : 0;
     h += `<path d="M${x1},${y1} A${raio.toFixed(1)},${raio.toFixed(1)} 0 0 ${volta} ${x2},${y2}" class="filiacao${TR.sel === n.i || TR.sel === q ? " viva" : ""}"/>`;
   }));
-  const s = por.get(TR.sel) || por.get(f) || ns[0];
+  const s = por.get(TR.sel) || por.get(f) || [...ns].sort((a, b) => b.b - a.b)[0];
   const junto = s ? ns.filter(n => n !== s && n.b <= s.e && n.e >= s.b) : [];
   const conj = new Set(junto.map(n => n.i)), esp = Math.max(4, Math.min(14, passo * R0 * 3));
   ns.forEach(n => {
@@ -621,7 +646,7 @@ function trDesenha() {
     const cls = `vida ${n.lado}${n === s ? " sel" : conj.has(n.i) ? "" : " fora"}${n.bEst || n.dEst ? " incerta" : ""}`;
     h += `<g class="${cls}" data-t="${n.i}" tabindex="0" role="button" aria-label="${esc(nome(n.p))}, ${n.bEst ? "cerca de " : ""}${n.b}"><title>${esc(nome(n.p))} · ${n.bEst ? "c. " : ""}${n.b}${n.dEst || n.vivo ? "" : "–" + n.e}</title>` +
       `<path d="M${x1},${y1} L${x2},${y2}" class="traco" style="stroke-width:${esp.toFixed(1)}"/><path d="M${pt(n.ang, R0)} L${pt(n.ang, R1 + 8)}" class="alvo"/>` +
-      `<text x="${tx}" y="${ty}" text-anchor="${virar ? "end" : "start"}" transform="rotate(${(virar ? g + 180 : g).toFixed(1)} ${tx} ${ty})" dy="0.35em" style="font-size:${Math.max(8.5, Math.min(14, passo * R1 * .8)).toFixed(1)}px">${esc(curto(n.p).slice(0, 22))}</text></g>`;
+      `<text x="${tx}" y="${ty}" text-anchor="${virar ? "end" : "start"}" transform="rotate(${(virar ? g + 180 : g).toFixed(1)} ${tx} ${ty})" dy="0.35em" style="font-size:${Math.max(8.5, Math.min(14, passo * R1 * .8)).toFixed(1)}px">${esc(n.rot)}</text></g>`;
   });
   for (let a = Math.max(1800, Math.ceil((T0 + 10) / 50) * 50); a <= TR_HOJE; a += 50) h += `<text x="${C}" y="${(C + r(a) + 4).toFixed(1)}" class="anoanel" text-anchor="middle">${a}</text>`;
   svg.innerHTML = h;
@@ -630,7 +655,8 @@ function trDesenha() {
   $("#troncoPainel").innerHTML = !s ? "<p>Sem datas suficientes para desenhar este corte.</p>" :
     `<h2>${esc(nome(s.p))}</h2><div class="quando">${s.bEst ? "c. " : ""}${s.b} – ${s.vivo ? "hoje" : s.dEst ? "?" : s.e}</div>` +
     (s.p.b && s.p.b.l ? `<p>Nasceu em ${esc(s.p.b.l)}.</p>` : "") + (s.p.o ? `<p>${esc(s.p.o)}</p>` : "") +
-    (junto.length ? `<p class="junto">Viveu ao mesmo tempo que ${junto.slice(0, 8).map(n => esc(curto(n.p))).join(", ")}${junto.length > 8 ? ` e mais ${junto.length - 8}` : ""}.</p>` : "") +
+    (junto.length ? `<p class="junto">Viveu ao mesmo tempo que ${junto.slice(0, 8).map(n => esc(n.rot)).join(", ")}${junto.length > 8 ? ` e mais ${junto.length - 8}` : ""}.</p>` : "") +
+    (por.has(f) ? "" : `<p class="junto">A pessoa em foco não aparece neste corte: pode estar viva e oculta, ou não ter datas nem parentes que permitam situá-la.</p>`) +
     `<div class="acoes"><button class="btn" id="trFicha">Abrir ficha</button>${s.i !== f ? `<button class="btn" id="trSeguir">Ver o tronco desta pessoa</button>` : ""}</div>`;
   if (s) { $("#trFicha").onclick = () => ficha(s.i); if ($("#trSeguir")) $("#trSeguir").onclick = () => irPara(s.i); }
 }
