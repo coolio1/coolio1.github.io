@@ -316,7 +316,7 @@ function titulo(i) {
 }
 document.querySelector(".marca").title = "Mudar para a outra família";
 document.querySelector(".marca").onclick = () => { const R = PAIS_REF(); const k = state.ramo === 1 ? 0 : 1; if (R[k]) { irPara(R[k].i); } };
-function aplicaFoco(i) { state.foco = i; titulo(i); ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "tronco") trDesenha(); }
+function aplicaFoco(i) { state.foco = i; titulo(i); if (state.vista !== "tronco" || !$("#ficha").hidden) ficha(i); if (state.vista === "arvore") desenhar(true); else if (state.vista === "tronco") trDesenha(); }
 const HIST = [];
 function irPara(i) {
   if (state.foco != null && i !== state.foco) { HIST.push(state.foco); history.pushState({ f: i }, ""); }
@@ -566,9 +566,10 @@ function biblioteca() {
   });
 }
 
-/* ---------- O Tronco: um corte na árvore; os anéis são décadas, cada traço uma vida ---------- */
-const TR = { modo: "1", sel: null, foco: null, zoom: 1 }, TR_HOJE = 2026;
-const TR_MARCOS = [[1832, "Guerras Liberais"], [1910, "República"], [1974, "25 de Abril"]];
+/* ---------- O Tronco: um corte em ferradura; o centro é o passado, cada anel uma década, cada traço uma vida ---------- */
+const TR = { sel: null, foco: null, D: 3, lado: "ambos", ns: [], geo: null }, TR_HOJE = 2026;
+const TR_MARCOS = [[1834, "Liberalismo"], [1910, "República"], [1974, "25 de Abril"]];
+const TR_ATE = ["", "Até aos pais", "Até aos avós", "Até aos bisavós", "Até aos trisavós", "Até aos tetravós", "Até aos pentavós", "Até aos 7.os avós", "Até aos 8.os avós", "Até aos 9.os avós"];
 
 /* ano de nascimento para desenhar: o registado, a estimativa da ficha ou, na falta delas, geração a geração */
 let TR_ANOS = null;
@@ -586,90 +587,199 @@ function trAnos() {
   }
   return TR_ANOS = a;
 }
-/* pessoas do corte, pela ordem em que dão a volta: ramo do pai, a própria, ramo da mãe */
+/* pessoas do corte, pela ordem em que dão a volta: ramo do pai, a própria (com irmãos, cônjuge e filhos), ramo da mãe */
 function trPessoas(f) {
   const out = [], visto = new Set();
-  const junta = (i, lado) => { if (i != null && P[i] && !visto.has(i) && !oculto(P[i])) { visto.add(i); out.push({ i, lado }); } };
+  let fundo = 0; // gerações que existem acima da pessoa em foco
+  const junta = (i, lado, g) => {
+    if (i == null || !P[i] || visto.has(i) || oculto(P[i])) return;
+    const t = trAnos()[i]; if (!t) return;
+    visto.add(i);
+    const p = P[i], [b, bEst] = t, d = ano(p.d), vivo = !d && p.v && b > TR_HOJE - 105;
+    out.push({ i, lado, g, p, b, bEst, vivo, dEst: !d && !vivo, e: d || (vivo ? TR_HOJE : Math.min(TR_HOJE, b + 60)) });
+  };
   const sobe = (i, lado, g) => {
     if (g > 9) return;
-    const [pai, mae] = [P[i].p.find(q => P[q].s !== "F"), P[i].p.find(q => P[q].s === "F")];
+    const pai = P[i].p.find(q => P[q].s !== "F"), mae = P[i].p.find(q => P[q].s === "F");
+    fundo = Math.max(fundo, g);
+    const mostra = g <= TR.D && (g === 0 || TR.lado === "ambos" || TR.lado === lado);
     if (pai != null) sobe(pai, lado || "p", g + 1);
     if (i === f) {
-      if (TR.modo === "1") { [...new Set(P[f].p.flatMap(x => P[x].c))].filter(x => x !== f).forEach(x => junta(x, "eu")); }
-      junta(f, "eu");
-      if (TR.modo === "1") { P[f].u.forEach(x => junta(x, "eu")); P[f].c.forEach(x => junta(x, "eu")); }
-    } else junta(i, lado);
+      [...new Set(P[f].p.flatMap(x => P[x].c))].filter(x => x !== f).forEach(x => junta(x, "eu", 0));
+      junta(f, "eu", 0);
+      P[f].u.forEach(x => junta(x, "eu", 0)); P[f].c.forEach(x => junta(x, "eu", -1));
+    } else if (mostra) junta(i, lado, g);
     if (mae != null) sobe(mae, lado || "m", g + 1);
   };
   sobe(f, "", 0);
-  return out.map(n => {
-    const p = P[n.i], [b, bEst] = trAnos()[n.i] || [0, false];
-    const d = ano(p.d), vivo = !d && p.v && b > TR_HOJE - 105;
-    return b ? { ...n, p, b, bEst, vivo, dEst: !d && !vivo, e: d || (vivo ? TR_HOJE : b + 60) } : null;
-  }).filter(Boolean);
+  out.fundo = fundo;
+  return out;
 }
+/* nomes iguais no mesmo corte: juntar o segundo nome e, se preciso, o ano */
 function trRotulos(ns) {
-  const conta = f => ns.reduce((m, n) => m.set(f(n), (m.get(f(n)) || 0) + 1), new Map());
-  const palavras = n => nome(n.p).split(/\s+/).filter(t => !/^(de|da|do|dos|das|e)$/i.test(t));
+  const chave = t => t.normalize("NFD").replace(/\p{M}/gu, "");
+  const conta = () => ns.reduce((m, n) => m.set(chave(n.rot), (m.get(chave(n.rot)) || 0) + 1), new Map());
   ns.forEach(n => n.rot = curto(n.p));
-  let c = conta(n => n.rot);
-  ns.forEach(n => { const w = palavras(n); if (c.get(n.rot) > 1 && w.length > 2) n.rot = `${w[0]} ${w[1]} ${w[w.length - 1]}`; });
-  c = conta(n => n.rot);
-  ns.forEach(n => { if (c.get(n.rot) > 1) n.rot += ` (${n.bEst ? "c. " : ""}${n.b})`; });
+  let c = conta();
+  ns.forEach(n => { const w = nome(n.p).split(/\s+/).filter(t => !/^(de|da|do|dos|das|e)$/i.test(t)); if (c.get(chave(n.rot)) > 1 && w.length > 2) n.rot = `${w[0]} ${w[1]} ${w[w.length - 1]}`; });
+  c = conta();
+  ns.forEach(n => { if (c.get(chave(n.rot)) > 1) n.rot += ` (${n.bEst ? "c. " : ""}${n.b})`; });
+}
+const TR_REGUA = document.createElement("canvas").getContext("2d");
+function trLargura(t, forte) { TR_REGUA.font = `${forte ? 700 : 400} ${TR.geo.fs}px ${getComputedStyle(document.body).fontFamily}`; return TR_REGUA.measureText(t).width; }
+/* cadeia de pais e filhos entre duas pessoas do corte */
+function trCadeia(de, ate, por) {
+  const antes = new Map([[de, null]]), fila = [de];
+  while (fila.length) {
+    const i = fila.shift(); if (i === ate) break;
+    for (const j of [...P[i].p, ...P[i].c]) if (por.has(j) && !antes.has(j)) { antes.set(j, i); fila.push(j); }
+  }
+  const c = []; if (antes.has(ate)) for (let i = ate; i != null; i = antes.get(i)) c.push(i);
+  return c;
 }
 function trDesenha() {
-  const f = state.foco ?? EU, ns = trPessoas(f), svg = $("#troncoSvg");
-  if (TR.foco !== f) { TR.foco = f; TR.sel = f; }
-  const C = 500, R0 = 34, R1 = 338, T0 = Math.floor(Math.min(1900, ...ns.map(n => n.b)) / 10) * 10 - 10;
-  const t = a => a < 1800 ? 1800 - (1800 - a) * .35 : a; // antes de 1800 os anéis ficam mais juntos
-  const r = a => R0 + (t(Math.min(a, TR_HOJE)) - t(T0)) / (TR_HOJE - t(T0)) * (R1 - R0);
-  const pt = (ang, raio) => [(C + raio * Math.cos(ang)).toFixed(1), (C + raio * Math.sin(ang)).toFixed(1)];
-  const abre = 0.34, passo = (2 * Math.PI - abre) / Math.max(1, ns.length); // a fenda de baixo leva os anos
-  ns.forEach((n, k) => n.ang = Math.PI / 2 + abre / 2 + passo * (k + .5));
-  const por = new Map(ns.map(n => [n.i, n]));
+  const svg = $("#troncoSvg"), rolo = $("#troncoRolo"), W = rolo.clientWidth, H = rolo.clientHeight;
+  if (!W || !H) return;
+  const f = state.foco ?? EU;
+  if (TR.foco !== f) { TR.foco = f; TR.sel = f; TR.lado = "ambos"; }
+  const ns = TR.ns = trPessoas(f), por = new Map(ns.map(n => [n.i, n]));
   trRotulos(ns);
-  let h = `<circle cx="${C}" cy="${C}" r="${R1 + 5}" class="casca"/>`;
-  for (let a = T0 + 10; a <= TR_HOJE; a += 10) h += `<circle cx="${C}" cy="${C}" r="${r(a).toFixed(1)}" class="anel${a % 50 ? "" : " forte"}"/>`;
-  TR_MARCOS.filter(m => m[0] > T0).forEach(([a, t]) => h += `<circle cx="${C}" cy="${C}" r="${r(a).toFixed(1)}" class="marco"><title>${a} · ${t}</title></circle>`);
-  // filiação: um arco à altura do nascimento do filho, até ao traço de cada progenitor
-  ns.forEach(n => n.p.p.forEach(q => {
-    const a = por.get(q); if (!a) return;
-    const raio = r(n.b), [x1, y1] = pt(n.ang, raio), [x2, y2] = pt(a.ang, raio), volta = a.ang > n.ang ? 1 : 0;
-    h += `<path d="M${x1},${y1} A${raio.toFixed(1)},${raio.toFixed(1)} 0 0 ${volta} ${x2},${y2}" class="filiacao${TR.sel === n.i || TR.sel === q ? " viva" : ""}"/>`;
-  }));
+  const R = Math.max(60, Math.min(W / 2 - 8, (H - 34) / 1.5)), cx = W / 2, cy = R + 8 + Math.max(0, (H - 34 - 1.5 * R) / 2), R0 = R * .17;
+  const meia = 2 * Math.PI / 3, cima = -Math.PI / 2;
+  TR.geo = { cx, cy, R, R0, fs: W < 600 ? 12.5 : 14 };
+  const T0 = Math.floor(Math.min(TR_HOJE - 100, ...ns.map(n => n.b)) / 10) * 10 - 10;
+  const t = a => a < 1800 ? 1800 - (1800 - a) * .35 : a; // antes de 1800 os anéis ficam mais juntos
+  const r = a => R0 + (t(Math.min(a, TR_HOJE)) - t(T0)) / (TR_HOJE - t(T0)) * (R - R0);
+  const pt = (ang, raio) => [+(cx + raio * Math.cos(ang)).toFixed(1), +(cy + raio * Math.sin(ang)).toFixed(1)];
+  const arco = (raio, a1, a2) => `M${pt(a1, raio)} A${raio.toFixed(1)},${raio.toFixed(1)} 0 ${Math.abs(a2 - a1) > Math.PI ? 1 : 0} ${a2 > a1 ? 1 : 0} ${pt(a2, raio)}`;
+
+  // ângulos: com os dois lados, a pessoa em foco e os seus ficam no topo
+  const eu = ns.filter(n => n.lado === "eu"), pp = ns.filter(n => n.lado === "p"), mm = ns.filter(n => n.lado === "m");
+  const espalha = (l, a, b) => l.forEach((n, k) => { n.ang = a + (b - a) * (k + .5) / l.length; n.vao = (b - a) / l.length; });
+  if (pp.length && mm.length) {
+    const larg = Math.min(meia * .5, eu.length * 2 * meia / ns.length);
+    espalha(pp, cima - meia, cima - larg / 2); espalha(eu, cima - larg / 2, cima + larg / 2); espalha(mm, cima + larg / 2, cima + meia);
+  } else espalha(ns, cima - meia, cima + meia);
+
   const s = por.get(TR.sel) || por.get(f) || [...ns].sort((a, b) => b.b - a.b)[0];
+  if (s) TR.sel = s.i;
   const junto = s ? ns.filter(n => n !== s && n.b <= s.e && n.e >= s.b) : [];
-  const conj = new Set(junto.map(n => n.i)), esp = Math.max(4, Math.min(14, passo * R0 * 3));
-  ns.forEach(n => {
-    const [x1, y1] = pt(n.ang, r(n.b)), [x2, y2] = pt(n.ang, r(n.e)), [tx, ty] = pt(n.ang, R1 + 14);
-    const g = n.ang * 180 / Math.PI, virar = Math.cos(n.ang) < 0;
-    const cls = `vida ${n.lado}${n === s ? " sel" : conj.has(n.i) ? "" : " fora"}${n.bEst || n.dEst ? " incerta" : ""}`;
-    h += `<g class="${cls}" data-t="${n.i}" tabindex="0" role="button" aria-label="${esc(nome(n.p))}, ${n.bEst ? "cerca de " : ""}${n.b}"><title>${esc(nome(n.p))} · ${n.bEst ? "c. " : ""}${n.b}${n.dEst || n.vivo ? "" : "–" + n.e}</title>` +
-      `<path d="M${x1},${y1} L${x2},${y2}" class="traco" style="stroke-width:${esp.toFixed(1)}"/><path d="M${pt(n.ang, R0)} L${pt(n.ang, R1 + 8)}" class="alvo"/>` +
-      `<text x="${tx}" y="${ty}" text-anchor="${virar ? "end" : "start"}" transform="rotate(${(virar ? g + 180 : g).toFixed(1)} ${tx} ${ty})" dy="0.35em" style="font-size:${Math.max(8.5, Math.min(14, passo * R1 * .8)).toFixed(1)}px">${esc(n.rot)}</text></g>`;
+  const perto = new Set(s ? [s.i, ...P[s.i].p, ...P[s.i].c] : []);
+  const cadeia = s && por.has(f) ? trCadeia(s.i, f, por) : [];
+
+  // fundo: casca, anéis, anos (à direita da abertura) e acontecimentos (à esquerda)
+  const a1 = cima - meia, a2 = cima + meia;
+  let h = `<path d="M${cx},${cy} L${pt(a1, R + 4)} A${R + 4},${R + 4} 0 1 1 ${pt(a2, R + 4)} Z" class="lenho"/><path d="${arco(R + 4, a1, a2)}" class="casca"/>`;
+  for (let a = T0 + 10; a < TR_HOJE; a += 10) if (r(a) - R0 > 3) h += `<path d="${arco(r(a), a1, a2)}" class="anel${a % 50 ? "" : " forte"}"/>`;
+  let ultimo = -99;
+  [1800, 1850, 1900, 1950, 2000].filter(a => a > T0).forEach(a => { if (r(a) - ultimo < 24) return; ultimo = r(a); const [x, y] = pt(a2, r(a)); h += `<text x="${x}" y="${y + 17}" class="anoanel" text-anchor="middle">${a}</text>`; });
+  let yAnt = -99;
+  TR_MARCOS.filter(m => m[0] > T0).reverse().forEach(([a, nm]) => {
+    const [x, y] = pt(a1, r(a)); h += `<path d="${arco(r(a), a1, a2)}" class="marco"/>`;
+    if (Math.abs(y + 17 - yAnt) >= 15) { yAnt = y + 17; h += `<text x="${x}" y="${y + 17}" class="marcoT" text-anchor="middle">${nm}</text>`; }
   });
-  for (let a = Math.max(1800, Math.ceil((T0 + 10) / 50) * 50); a <= TR_HOJE; a += 50) h += `<text x="${C}" y="${(C + r(a) + 4).toFixed(1)}" class="anoanel" text-anchor="middle">${a}</text>`;
+  // quem viveu ao mesmo tempo que a pessoa escolhida
+  if (s) { const r1 = r(s.b), r2 = Math.max(r(s.e), r1 + 2); h += `<path d="${arco((r1 + r2) / 2, a1, a2)}" class="tempo" style="stroke-width:${(r2 - r1).toFixed(1)}"/>`; }
+  // filiação: pais e filhos da pessoa escolhida e o caminho até à pessoa em foco
+  const liga = new Set();
+  const une = (filho, pai) => {
+    const c = por.get(filho), p = por.get(pai), k = filho + "-" + pai; if (!c || !p || liga.has(k)) return; liga.add(k);
+    const raio = r(c.b); h += `<path d="${arco(raio, c.ang, p.ang)} L${pt(p.ang, Math.min(raio, r(p.e)))}" class="filiacao"/>`;
+  };
+  if (s) { P[s.i].p.forEach(q => une(s.i, q)); P[s.i].c.forEach(c => une(c, s.i)); }
+  cadeia.forEach((i, k) => { const j = cadeia[k + 1]; if (j != null) P[i].p.includes(j) ? une(i, j) : une(j, i); });
+
+  const fs = TR.geo.fs;
+  ns.forEach(n => {
+    const r1 = r(n.b), r2 = Math.max(r(n.e), r1 + 3), [x1, y1] = pt(n.ang, r1), [x2, y2] = pt(n.ang, r2);
+    const esp = Math.max(3, Math.min(11, n.vao * (r1 + r2) / 2 * .4));
+    const sel = n === s, cam = cadeia.includes(n.i);
+    const cls = `vida ${n.lado}${sel ? " sel" : ""}${cam || perto.has(n.i) ? " liga" : ""}${n.i === f ? " foco" : ""}${n.bEst || n.dEst ? " incerta" : ""}${!sel && !junto.includes(n) && !cam && !perto.has(n.i) ? " fora" : ""}`;
+    h += `<g class="${cls}" data-t="${n.i}"><path d="M${x1},${y1} L${x2},${y2}" class="traco" style="stroke-width:${esp.toFixed(1)}"/>`;
+    if (n.i === f) h += `<circle cx="${x2}" cy="${y2}" r="${(esp * .9).toFixed(1)}" class="eufoco"/>`;
+    // o nome vai na parte vazia do gomo: por fora do traço nas pessoas antigas, por dentro nas recentes
+    const fora = R - 4 - (r2 + 7), dentro = r1 - 6 - R0, porFora = fora >= dentro, cabe = porFora ? fora : dentro;
+    const forte = sel || n.i === f, w = nome(n.p).split(/\s+/).filter(x => !/^(de|da|do|dos|das|e)$/i.test(x));
+    const formas = [...(W < 600 && n.lado === "eu" && n !== s && n.i !== f ? [w.slice(0, /^(maria|jo[aã]o|lu[ií]s|ana|jos[eé])$/i.test(w[0]) && w.length > 2 ? 2 : 1).join(" ")] : []), n.rot, w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : w[0], w[0]];
+    let txt = formas.find(x => trLargura(x, forte) <= cabe);
+    const estreito = n.vao * (porFora ? r2 + 12 : Math.max(R0, r1 - 40)) < fs * .95;
+    const esconde = (estreito || !txt) && !sel && !perto.has(n.i) && n.i !== f;
+    if (!esconde) {
+      txt = txt || w[0];
+      const g = n.ang * 180 / Math.PI, virar = Math.cos(n.ang) < -1e-6, [tx, ty] = pt(n.ang, porFora ? r2 + 7 : r1 - 6);
+      const fim = porFora === virar;
+      h += `<text x="${tx}" y="${ty}" dy="0.35em" text-anchor="${fim ? "end" : "start"}" transform="rotate(${(virar ? g + 180 : g).toFixed(1)} ${tx} ${ty})" style="font-size:${fs}px">${esc(txt)}</text>`;
+    }
+    h += `</g>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
   svg.innerHTML = h;
-  svg.style.width = svg.style.height = TR.zoom * 100 + "%";
-  $("#troncoFoco").textContent = nome(P[f]);
-  $("#troncoPainel").innerHTML = !s ? "<p>Sem datas suficientes para desenhar este corte.</p>" :
-    `<h2>${esc(nome(s.p))}</h2><div class="quando">${s.bEst ? "c. " : ""}${s.b} – ${s.vivo ? "hoje" : s.dEst ? "?" : s.e}</div>` +
-    (s.p.b && s.p.b.l ? `<p>Nasceu em ${esc(s.p.b.l)}.</p>` : "") + (s.p.o ? `<p>${esc(s.p.o)}</p>` : "") +
-    (junto.length ? `<p class="junto">Viveu ao mesmo tempo que ${junto.slice(0, 8).map(n => esc(n.rot)).join(", ")}${junto.length > 8 ? ` e mais ${junto.length - 8}` : ""}.</p>` : "") +
-    (por.has(f) ? "" : `<p class="junto">A pessoa em foco não aparece neste corte: pode estar viva e oculta, ou não ter datas nem parentes que permitam situá-la.</p>`) +
-    `<div class="acoes"><button class="btn" id="trFicha">Abrir ficha</button>${s.i !== f ? `<button class="btn" id="trSeguir">Ver o tronco desta pessoa</button>` : ""}</div>`;
-  if (s) { $("#trFicha").onclick = () => ficha(s.i); if ($("#trSeguir")) $("#trSeguir").onclick = () => irPara(s.i); }
+  trPainel(f, s, junto, ns);
+}
+function trPainel(f, s, junto, ns) {
+  const fundo = ns.fundo, D = Math.min(TR.D, Math.max(1, fundo));
+  $("#troncoFoco").textContent = "Tronco de " + (ns.find(n => n.i === f)?.rot || curto(P[f]));
+  $("#trAte").textContent = fundo ? TR_ATE[D] : "Sem pais conhecidos";
+  $("#trMenos").disabled = D <= 1; $("#trMais").disabled = D >= fundo;
+  document.querySelectorAll("#trLado button").forEach(b => b.classList.toggle("on", b.dataset.l === TR.lado));
+  const painel = $("#troncoPainel");
+  if (!s) { painel.innerHTML = "<p>Sem datas suficientes para desenhar este corte.</p>"; return; }
+  const chip = n => `<button class="chip ${n.lado}" data-t="${n.i}">${esc(n.rot)}</button>`;
+  const rel = s.i === f ? "Pessoa no centro deste tronco" : relacao(s.i, f);
+  const nomesG = g => g < 0 ? "Filhos" : g === 0 ? "A mesma geração" : (GEN_A[g] || `${g}.os avós`);
+  const geracoes = [...new Set(ns.map(n => n.g))].sort((a, b) => a - b);
+  const aberto = $("#trQuem")?.open;
+  painel.innerHTML =
+    `<div class="passa"><button data-passo="-1" aria-label="Pessoa anterior">‹</button><h2>${esc(nome(s.p))}</h2><button data-passo="1" aria-label="Pessoa seguinte">›</button></div>` +
+    (rel ? `<p class="rel">${esc(rel[0].toUpperCase() + rel.slice(1))}${s.i === f ? "" : ` de ${esc(ns.find(n => n.i === f)?.rot || curto(P[f]))}`}</p>` : "") +
+    `<div class="quando">${s.bEst ? "c. " : ""}${s.b} – ${s.vivo ? "hoje" : s.dEst ? "?" : s.e}${s.p.b && s.p.b.l ? ` · ${esc(s.p.b.l)}` : ""}</div>` +
+    `<div class="acoes"><button class="btn" data-ficha="${s.i}">Abrir ficha</button>${s.i !== f ? `<button class="btn" data-seguir="${s.i}">Ver o tronco desta pessoa</button>` : ""}</div>` +
+    (s.p.o ? `<p>${esc(s.p.o)}</p>` : "") +
+    (ns.some(n => n.i === f) ? "" : `<p class="junto">A pessoa no centro não aparece: pode estar viva e oculta, ou não ter datas que permitam situá-la.</p>`) +
+    (junto.length ? `<p class="junto">Viveram ao mesmo tempo:</p><div class="chips">${junto.slice(0, 8).map(chip).join("")}${junto.length > 8 ? `<span class="junto">e mais ${junto.length - 8}</span>` : ""}</div>` : "") +
+    `<details id="trQuem"${aberto ? " open" : ""}><summary>Quem está neste corte (${ns.length})</summary>${geracoes.map(g => `<h4>${nomesG(g)}</h4><div class="chips">${ns.filter(n => n.g === g).map(chip).join("")}</div>`).join("")}</details>` +
+    `<p class="dica">O centro é o passado, a casca é hoje. Cada traço é uma vida; os traços claros têm datas incertas. Toca num traço para saber quem é.</p>`;
+}
+function trEscolhe(i) { TR.sel = i; trDesenha(); $("#troncoLado").scrollTop = 0; }
+function trPasso(d) {
+  const ns = TR.ns, k = ns.findIndex(n => n.i === TR.sel);
+  if (ns.length) trEscolhe(ns[(k + d + ns.length) % ns.length].i);
 }
 function trLiga() {
   if (TR.ligado) return; TR.ligado = true;
-  const svg = $("#troncoSvg"), escolhe = e => { const g = e.target.closest("[data-t]"); if (g) { TR.sel = +g.dataset.t; trDesenha(); } };
-  svg.addEventListener("click", escolhe);
-  svg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); escolhe(e); } });
-  svg.addEventListener("dblclick", e => { const g = e.target.closest("[data-t]"); if (g) irPara(+g.dataset.t); });
-  $("#trModo").onchange = e => { TR.modo = e.target.value; trDesenha(); };
-  $("#trMais").onclick = () => { TR.zoom = Math.min(3, TR.zoom * 1.3); trDesenha(); };
-  $("#trMenos").onclick = () => { TR.zoom = Math.max(1, TR.zoom / 1.3); trDesenha(); };
-  $("#trEu").onclick = () => irPara(EU);
+  const svg = $("#troncoSvg");
+  // o gomo inteiro é a zona de toque
+  svg.addEventListener("click", e => {
+    const q = svg.getBoundingClientRect(), { cx, cy, R, R0 } = TR.geo, x = e.clientX - q.left - cx, y = e.clientY - q.top - cy, raio = Math.hypot(x, y);
+    if (raio < R0 * .5 || raio > R + 16) return;
+    let ang = Math.atan2(y, x); if (ang > Math.PI / 2) ang -= 2 * Math.PI;
+    let melhor = null; TR.ns.forEach(n => { const d = Math.abs(n.ang - ang); if (d <= n.vao && (!melhor || d < melhor[0])) melhor = [d, n.i]; });
+    if (melhor) trEscolhe(melhor[1]);
+  });
+  svg.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); trPasso(e.key === "ArrowRight" ? 1 : -1); }
+    else if (e.key === "Enter") { e.preventDefault(); ficha(TR.sel); }
+  });
+  $("#troncoPainel").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.t != null) trEscolhe(+b.dataset.t);
+    else if (b.dataset.passo) trPasso(+b.dataset.passo);
+    else if (b.dataset.ficha != null) ficha(+b.dataset.ficha);
+    else if (b.dataset.seguir != null) irPara(+b.dataset.seguir);
+  });
+  const geracao = d => { TR.D = Math.max(1, Math.min(Math.max(1, TR.ns.fundo), Math.min(TR.D, TR.ns.fundo) + d)); trDesenha(); };
+  $("#trMais").onclick = () => geracao(1);
+  $("#trMenos").onclick = () => geracao(-1);
+  $("#trLado").onclick = e => { const b = e.target.closest("button"); if (b) { TR.lado = b.dataset.l; trDesenha(); } };
+  $("#trEu").onclick = () => { TR.D = 3; TR.lado = "ambos"; TR.foco = null; irPara(EU); };
+  let antes = "", pedido = 0;
+  new ResizeObserver(() => {
+    const d = $("#troncoRolo"), medida = d.clientWidth + "x" + d.clientHeight;
+    if (medida === antes || !d.clientWidth) return; antes = medida;
+    cancelAnimationFrame(pedido); pedido = requestAnimationFrame(trDesenha);
+  }).observe($("#troncoRolo"));
+  document.fonts.ready.then(() => { if (state.vista === "tronco") trDesenha(); });
 }
 function tronco() { trLiga(); trDesenha(); }
 

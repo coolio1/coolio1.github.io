@@ -186,37 +186,69 @@ body.t4 header label,body.t5 header label{color:#ffffffd0}
 #v-tronco{overflow:hidden}
 #v-tronco .controlos{top:8px}
 #v-tronco .foco{font:600 17px var(--ft-d);color:var(--acento);margin:0 8px 0 2px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-tronco .controlos button{min-height:40px;min-width:40px}
+#v-tronco .controlos button:disabled{opacity:.4}
+#trAte{font-weight:600;white-space:nowrap;min-width:140px;text-align:center}
+.trGrupo{display:flex;align-items:center;gap:6px}
+#trLado button.on{background:var(--acento);color:var(--papel)}
 #troncoCorpo{position:absolute;inset:66px 0 0 0;display:flex;gap:12px;padding:0 14px 14px}
-#troncoRolo{flex:1;min-width:0;overflow:auto;display:flex}
-#troncoSvg{flex:none;margin:auto}
-#troncoLado{width:320px;flex:none;overflow:auto;align-self:flex-start;max-height:100%}
-#troncoPainel{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:20px 22px;box-shadow:var(--sombra)}
-#troncoPainel h2{font:700 27px/1.15 var(--ft-d);margin:0}
-#troncoPainel .quando{color:var(--ocre);font-weight:700;margin-top:6px}
+#troncoRolo{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden}
+#troncoSvg{position:absolute;inset:0;cursor:pointer;touch-action:manipulation}
+#troncoLeg{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--suave);pointer-events:none}
+#troncoLeg span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#troncoLeg i{width:18px;height:7px;border-radius:4px;display:inline-block}
+#troncoLado{width:340px;flex:none;overflow:auto;align-self:stretch}
+#troncoPainel{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:16px 18px;box-shadow:var(--sombra)}
+#troncoPainel .passa{display:flex;align-items:center;gap:8px}
+#troncoPainel .passa button{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--linha);background:var(--papel);color:var(--tinta);font-size:24px;line-height:1;cursor:pointer}
+#troncoPainel h2{flex:1;text-align:center;font:700 23px/1.15 var(--ft-d);margin:0}
+#troncoPainel .rel{margin:8px 0 0;font-weight:600;color:var(--acento);text-align:center}
+#troncoPainel .quando{color:var(--tinta);margin-top:4px;text-align:center;font-size:14px}
 #troncoPainel p{margin:10px 0 0;line-height:1.5}
 #troncoPainel .junto{color:var(--suave);font-size:14px}
-#troncoPainel .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-#troncoLado .dica{font-size:13px;color:var(--suave);line-height:1.5;margin:12px 6px}
-#troncoSvg .casca{fill:color-mix(in srgb,var(--ocre) 24%,var(--papel));stroke:color-mix(in srgb,var(--ocre) 70%,var(--tinta));stroke-width:9}
-#troncoSvg .anel{fill:none;stroke:var(--ocre);stroke-opacity:.3;stroke-width:1}
-#troncoSvg .anel.forte{stroke-opacity:.7;stroke-width:1.8}
-#troncoSvg .marco{fill:none;stroke:var(--realce);stroke-opacity:.45;stroke-width:3;stroke-dasharray:2 6}
-#troncoSvg .filiacao{fill:none;stroke:var(--tinta);stroke-opacity:.16;stroke-width:1.2}
-#troncoSvg .filiacao.viva{stroke-opacity:.8;stroke-width:2}
-#troncoSvg .anoanel{font-size:12px;font-weight:700;fill:var(--tinta)}
-#troncoSvg .vida{cursor:pointer}
+#troncoPainel .acoes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+#troncoPainel .acoes .btn{min-height:44px}
+#troncoPainel .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+#troncoPainel .chip{border:1px solid var(--linha);border-left:4px solid var(--acento);background:var(--papel);color:var(--tinta);border-radius:8px;padding:8px 10px;font:inherit;font-size:13.5px;cursor:pointer}
+#troncoPainel .chip.m{border-left-color:var(--realce)}
+#troncoPainel .chip.eu{border-left-color:var(--ocre)}
+#troncoPainel details{margin-top:14px;border-top:1px solid var(--linha);padding-top:10px}
+#troncoPainel summary{cursor:pointer;font-weight:600;padding:6px 0}
+#troncoPainel h4{margin:12px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--suave)}
+#troncoPainel .dica{font-size:13px;color:var(--suave)}
+#troncoSvg .lenho{fill:color-mix(in srgb,var(--ocre) 18%,var(--papel))}
+#troncoSvg .casca{fill:none;stroke:color-mix(in srgb,var(--ocre) 70%,var(--tinta));stroke-width:8;stroke-linecap:round}
+#troncoSvg .anel{fill:none;stroke:var(--ocre);stroke-opacity:.28;stroke-width:1}
+#troncoSvg .anel.forte{stroke-opacity:.65;stroke-width:1.6}
+#troncoSvg .marco{fill:none;stroke:var(--realce);stroke-opacity:.4;stroke-width:2;stroke-dasharray:2 6}
+#troncoSvg .anoanel,#troncoSvg .marcoT{font-size:12px;font-weight:700;fill:var(--suave)}
+#troncoSvg .tempo{fill:none;stroke:var(--acento);stroke-opacity:.09}
+#troncoSvg .filiacao{fill:none;stroke:var(--tinta);stroke-width:2;stroke-opacity:.75}
 #troncoSvg .traco{fill:none;stroke:var(--acento);stroke-linecap:round}
 #troncoSvg .vida.m .traco{stroke:var(--realce)}
 #troncoSvg .vida.eu .traco{stroke:var(--ocre)}
 #troncoSvg .vida.sel .traco{stroke:var(--tinta)}
-#troncoSvg .vida.fora .traco{stroke-opacity:.55}
-#troncoSvg .vida.incerta .traco{stroke-dasharray:10 8;stroke-linecap:butt}
-#troncoSvg .alvo{fill:none;stroke:transparent;stroke-width:16}
-#troncoSvg .vida text{fill:var(--tinta)}
+#troncoSvg .vida.incerta .traco{stroke-opacity:.6}
+#troncoSvg .vida.fora .traco{stroke-opacity:.3}
+#troncoSvg .vida.sel .traco{stroke-opacity:1}
+#troncoSvg .eufoco{fill:var(--ocre);stroke:var(--tinta);stroke-width:2}
+#troncoSvg .vida text{fill:var(--tinta);paint-order:stroke;stroke:color-mix(in srgb,var(--ocre) 18%,var(--papel));stroke-width:3px;stroke-linejoin:round}
 #troncoSvg .vida.fora text{fill:var(--suave)}
-#troncoSvg .vida.sel text{font-weight:700}
-#troncoSvg .vida:hover .traco,#troncoSvg .vida:focus-visible .traco{stroke-opacity:1;filter:brightness(1.15)}
-@media(max-width:760px){#v-tronco .controlos{top:8px;width:calc(100% - 16px);max-width:none;flex-wrap:wrap;justify-content:center;border-radius:18px;padding:6px 8px}#v-tronco .controlos .foco{display:none}#troncoCorpo{inset:104px 0 0 0;flex-direction:column;padding:0 8px 8px}#troncoLado{width:auto;align-self:stretch;max-height:36%}}
+#troncoSvg .vida.sel text,#troncoSvg .vida.foco text{font-weight:700}
+@media(max-width:760px),(max-height:500px){
+  #v-tronco .controlos{top:6px;width:calc(100% - 12px);max-width:none;flex-wrap:wrap;justify-content:center;border-radius:18px;padding:5px 6px;gap:6px}
+  #v-tronco .controlos .foco{display:none}
+  #v-tronco .controlos button{min-height:36px;min-width:36px}
+  #v-tronco .controlos button:not(.trGrupo button){padding-inline:10px}
+  #trAte{min-width:122px;font-size:14px}
+  #troncoCorpo{inset:104px 0 0 0;flex-direction:column;padding:0 6px 6px;gap:6px}
+  #troncoLado{width:auto;flex:none;height:178px}
+  #troncoLeg{display:none}
+  #troncoPainel{padding:10px 12px}
+  #troncoPainel h2{font-size:19px}
+}
+@media(max-height:500px) and (min-width:761px){#troncoCorpo{inset:66px 0 0 0;flex-direction:row}#troncoLado{width:300px;height:auto}}
+main.comficha #troncoLado{display:none}
 
 .pessoal{color:var(--suave);font-size:13.5px;text-decoration:none;white-space:nowrap;padding:6px 4px}.pessoal:hover{color:var(--tinta);text-decoration:underline}
 @media(max-width:1180px){.pessoal{display:none}}

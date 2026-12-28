@@ -7,7 +7,7 @@
 <title>Árvore da família Quental</title>
 <link rel="stylesheet" href="fonts.css?v=18473283">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=9664afb0">
+<link rel="stylesheet" href="style.css?v=8850fc5f">
 </head>
 <body>
 <header>
@@ -34,12 +34,14 @@
 <main>
   <section id="v-tronco" class="vista">
     <div class="controlos">
-      <label>Mostrar <select id="trModo"><option value="1" selected>Antepassados, irmãos e filhos</option><option value="0">Só antepassados</option></select></label>
       <span id="troncoFoco" class="foco"></span>
-      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="trMais" aria-label="Aproximar">+</button><button id="trMenos" aria-label="Afastar">−</button><button id="trEu" title="Voltar ao início">Início</button>
+      <span class="trGrupo"><button id="trMenos" aria-label="Menos uma geração">−</button><span id="trAte"></span><button id="trMais" aria-label="Mais uma geração">+</button></span>
+      <span class="trGrupo" id="trLado"><button data-l="p">Pai</button><button data-l="ambos">Ambos</button><button data-l="m">Mãe</button></span>
+      <button class="voltar" disabled title="Voltar à pessoa anterior">← Voltar</button><button id="trEu" title="Voltar ao início">Início</button>
     </div>
-    <div id="troncoCorpo"><div id="troncoRolo"><svg id="troncoSvg" viewBox="-55 -55 1110 1110" aria-label="O Tronco: os anéis são décadas e cada traço é uma vida"></svg></div>
-      <aside id="troncoLado"><div id="troncoPainel"></div><p class="dica">Cada anel são dez anos: o centro é o passado, a casca é hoje. Cada traço é uma vida; o ramo do pai fica de um lado, o da mãe do outro. Tracejado: data incerta.</p></aside></div>
+    <div id="troncoCorpo"><div id="troncoRolo"><svg id="troncoSvg" tabindex="0" aria-label="O Tronco: os anéis são décadas e cada traço é uma vida. As setas passam de uma pessoa à outra."></svg>
+        <div id="troncoLeg"><span><i style="background:var(--acento)"></i>Ramo do pai</span><span><i style="background:var(--realce)"></i>Ramo da mãe</span><span><i style="background:var(--ocre)"></i>A mesma geração</span></div></div>
+      <aside id="troncoLado"><div id="troncoPainel"></div></aside></div>
   </section>
   <section id="v-arvore" class="vista on">
     <div class="controlos">
@@ -61,7 +63,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=e57ac4dd"></script>
+<script src="data.enc.js?v=64abd72a"></script>
 <script>
 document.getElementById("cadf").onsubmit = async e => {
   e.preventDefault();
@@ -72,7 +74,7 @@ document.getElementById("cadf").onsubmit = async e => {
     window.CHAVE = k; window.COMENT = { url: "https://cdipvveaoqaddzyjgalp.supabase.co", chave: "sb_publishable_rcNgnVpWwMDcZIlP_lRtJg_sITJ-gKw" };
     const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
     const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
-    const a = document.createElement("script"); a.src = "app.js?v=3d07d169"; document.body.appendChild(a);
+    const a = document.createElement("script"); a.src = "app.js?v=a7055104"; document.body.appendChild(a);
     document.getElementById("cad").remove();
   } catch (x) { er.textContent = "Palavra-passe errada."; }
 };
