@@ -53,7 +53,10 @@ function relacao(a, b) {
   }
   for (const c of P[a].u) { const r = relacaoSangue(c, b); if (r) return `${P[a].s === "F" ? "mulher" : "marido"} de ${nome(P[c])} (${r} de ${nome(P[b])})`; }
   for (const c of P[b].u) { const r = relacaoSangue(a, c); if (r) return `${r} de ${nome(P[c])}, cônjuge de ${nome(P[b])}`; }
-  return null;
+  // familiar de quem casou na família: «avó de X, mulher de Y (tio de Z)»
+  let longe = null;
+  P.forEach(c => c.u.forEach(r => { const x = relacaoSangue(a, c.i), y = x && relacaoSangue(r, b); if (y && !longe) longe = `${x} de ${nome(c)}, ${c.s === "F" ? "mulher" : "marido"} de ${nome(P[r])} (${y} de ${nome(P[b])})`; }));
+  return longe;
 }
 function relacaoSangue(a, b) {
   const A = ascend(a), B = ascend(b); let m = null;
@@ -76,12 +79,21 @@ function caminho(i) {
   let best = null; const len = c => c.esq.length + c.dir.length;
   PAIS_REF().forEach(r => { if (r.i === i) return; const c = caminhoSangue(i, r.i); if (c && (!best || len(c) < len(best))) best = { ...c, ref: r.i }; });
   if (!best) PAIS_REF().forEach(r => P[i].u.forEach(s => { const c = caminhoSangue(s, r.i); if (c && (!best || len(c) + 1 < len(best))) best = { esq: [i, ...c.esq], dir: c.dir, x: c.x, ref: r.i }; }));
+  // sem sangue nem casamento directo: o caminho mais curto por pais, filhos e casamentos
+  if (!best) PAIS_REF().forEach(r => { const c = caminhoLigado(i, r.i); if (c && (!best || c.length < len(best))) best = { esq: c, dir: [r.i], x: r.i, ref: r.i }; });
   if (best) {
     best.nos = [...best.esq, ...best.dir.slice(0, -1).reverse()];
     best.set = new Set(best.nos); best.ar = new Set();
     for (let k = 0; k + 1 < best.nos.length; k++) { const a = best.nos[k], b = best.nos[k + 1]; best.ar.add(Math.min(a, b) + "-" + Math.max(a, b)); }
   }
   return (_cm[i] = best);
+}
+function caminhoLigado(a, b) {
+  const de = new Map([[a, null]]); let f = [a];
+  while (f.length && !de.has(b)) { const n = []; f.forEach(x => [...P[x].p, ...P[x].c, ...P[x].u].forEach(q => { if (!de.has(q)) { de.set(q, x); n.push(q); } })); f = n; }
+  if (a === b || !de.has(b)) return null;
+  const c = [b]; while (c[0] !== a) c.unshift(de.get(c[0]));
+  return c;
 }
 const arCm = (cm, a, b) => cm && cm.ar.has(Math.min(a, b) + "-" + Math.max(a, b));
 function curto(p) { const w = nome(p).split(/\s+/).filter(t => t.length > 2 && !/^(de|da|do|dos|das)$/i.test(t)); return w.length > 1 ? w[0] + " " + w[w.length - 1] : (w[0] || nome(p)); }
@@ -100,7 +112,7 @@ function htmlV(i) {
   const lig = (x1, y1, x2, y2, tracejada) => linhas += `<path d="M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}"${tracejada ? ' stroke-dasharray="4 5"' : ""}/>`;
   const yX = top;
   // ligações pai-filho ou casamento (tracejado)
-  const faz = (arr, x) => { let prev = X, px = cx, py = yX; arr.forEach((id, k) => { const y = top + (k + 1) * dy, filho = P[prev].c.includes(id) || P[id].p.includes(prev); lig(px, py, x, y, !filho); pos.push([id, x, y, id === i ? "eu" : (id === cm.ref ? "ref" : "")]); prev = id; px = x; py = y; }); };
+  const faz = (arr, x) => { let prev = X, px = cx, py = yX; arr.forEach((id, k) => { const y = top + (k + 1) * dy, filho = [[prev, id], [id, prev]].some(([m, n]) => P[m].c.includes(n) || P[n].p.includes(m)); lig(px, py, x, y, !filho); pos.push([id, x, y, id === i ? "eu" : (id === cm.ref ? "ref" : "")]); prev = id; px = x; py = y; }); };
   faz(esq, L[0]); faz(dir, L[1]);
   pos.push([X, cx, yX, X === i ? "eu" : X === cm.ref ? "ref" : "x"]);
   pos.forEach(([id, x, y, papel]) => no(id, x, y, papel));
