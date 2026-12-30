@@ -63,21 +63,44 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=64abd72a"></script>
+<script src="data.enc.js?v=79acf862"></script>
 <script>
-document.getElementById("cadf").onsubmit = async e => {
+(() => {  // tudo local: não colidir com os nomes de app.js
+const E = window.DATAENC, b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), el = id => document.getElementById(id);
+// a chave (não a palavra-passe) fica guardada neste aparelho: só se pede uma vez
+const cofre = (modo, fazer) => new Promise((ok, no) => {
+  const r = indexedDB.open("familia", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("c");
+  r.onerror = () => no(r.error);
+  r.onsuccess = () => { const q = fazer(r.result.transaction("c", modo).objectStore("c")); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); };
+});
+async function abrir(k) {
+  const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));  // falha se a chave estiver errada
+  el("cade").textContent = "A abrir…";
+  window.CHAVE = k; window.COMENT = { url: "https://cdipvveaoqaddzyjgalp.supabase.co", chave: "sb_publishable_rcNgnVpWwMDcZIlP_lRtJg_sITJ-gKw" };
+  const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
+  window.FOTOS = {};
+  await Promise.all([...new Set(window.DATA.pessoas.flatMap(p => p.f.map(x => x[0])))].map(async n => {
+    try {
+      const r = new Uint8Array(await (await fetch("fotos/" + n + ".bin")).arrayBuffer());
+      const c = await crypto.subtle.decrypt({ name: "AES-GCM", iv: r.slice(0, 12) }, k, r.slice(12));
+      window.FOTOS[n] = URL.createObjectURL(new Blob([c], { type: "image/jpeg" }));
+    } catch (x) { console.warn("fotografia", n, x); }
+  }));
+  const a = document.createElement("script"); a.src = "app.js?v=f921e8af"; document.body.appendChild(a);
+  el("cad").remove();
+}
+el("cadf").onsubmit = async e => {
   e.preventDefault();
-  const E = window.DATAENC, b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), er = document.getElementById("cade");
   try {
-    const k0 = await crypto.subtle.importKey("raw", new TextEncoder().encode(document.getElementById("cadp").value), "PBKDF2", false, ["deriveKey"]);
+    const k0 = await crypto.subtle.importKey("raw", new TextEncoder().encode(el("cadp").value), "PBKDF2", false, ["deriveKey"]);
     const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b(E.s), iterations: E.n, hash: "SHA-256" }, k0, { name: "AES-GCM", length: 256 }, false, ["decrypt", "encrypt"]);
-    window.CHAVE = k; window.COMENT = { url: "https://cdipvveaoqaddzyjgalp.supabase.co", chave: "sb_publishable_rcNgnVpWwMDcZIlP_lRtJg_sITJ-gKw" };
-    const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.i) }, k, b(E.c));
-    const s = document.createElement("script"); s.textContent = new TextDecoder().decode(t); document.head.appendChild(s);
-    const a = document.createElement("script"); a.src = "app.js?v=a7055104"; document.body.appendChild(a);
-    document.getElementById("cad").remove();
-  } catch (x) { er.textContent = "Palavra-passe errada."; }
+    await abrir(k);
+    await cofre("readwrite", o => o.put(k, "chave")).catch(() => {});
+  } catch (x) { el("cade").textContent = "Palavra-passe errada."; }
 };
+cofre("readonly", o => o.get("chave")).then(k => k && abrir(k)).catch(() => {});
+})();
 </script>
 </body>
 </html>

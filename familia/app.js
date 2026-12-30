@@ -25,7 +25,8 @@ function anos(p) {
 }
 const inicial = p => (nome(p).match(/\p{L}/u) || ["?"])[0].toUpperCase();
 const classe = p => p.s === "M" ? "m" : p.s === "F" ? "f" : "x";
-const foto = p => (!oculto(p) && p.f.length) ? p.f[0][0] : null;
+const urlF = f => (window.FOTOS || {})[f] || "fotos/" + f;  // no site online as fotografias vêm decifradas
+const foto = p => { const f = !oculto(p) && p.f.find(x => x.length < 3); return f ? f[0] : null; };  // casas e grupos não servem de retrato
 const apelido = p => { const t = (p.n || "").split(/\s+/).filter(w => w.length > 2 && !/^(de|da|do|dos|das|e)$/i.test(w)); return t.length ? t[t.length - 1] : ""; };
 
 /* ---------- relação de parentesco com os pais de Nuno ---------- */
@@ -107,7 +108,7 @@ function htmlV(i) {
   const no = (id, x, y, papel) => {
     const p = P[id], f = foto(p), r = 19, cid = "vc" + id + "_" + papel;
     if (f) defs += `<clipPath id="${cid}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>`;
-    elems += `<g class="vno lk ${papel}" data-p="${id}">` + (f ? `<image href="fotos/${f}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMin slice"/>` : `<circle cx="${x}" cy="${y}" r="${r}" class="${classe(p)}"/><text x="${x}" y="${y + 5}" text-anchor="middle" class="ini">${esc(inicial(p))}</text>`) + `<circle cx="${x}" cy="${y}" r="${r}" class="an"/><text x="${x}" y="${y + r + 13}" text-anchor="middle" class="nm">${esc(curto(p))}</text></g>`;
+    elems += `<g class="vno lk ${papel}" data-p="${id}">` + (f ? `<image href="${urlF(f)}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMin slice"/>` : `<circle cx="${x}" cy="${y}" r="${r}" class="${classe(p)}"/><text x="${x}" y="${y + 5}" text-anchor="middle" class="ini">${esc(inicial(p))}</text>`) + `<circle cx="${x}" cy="${y}" r="${r}" class="an"/><text x="${x}" y="${y + r + 13}" text-anchor="middle" class="nm">${esc(curto(p))}</text></g>`;
   };
   const lig = (x1, y1, x2, y2, tracejada) => linhas += `<path d="M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}"${tracejada ? ' stroke-dasharray="4 5"' : ""}/>`;
   const yX = top;
@@ -217,7 +218,7 @@ function ficha(i) {
   const p = P[i], a = $("#ficha"), oc = oculto(p);
   let h = `<button class="fechar" title="Fechar">×</button>`;
   const f = foto(p);
-  h += f ? `<img class="retrato" src="fotos/${f}" alt="">` : `<div class="semfoto">${inicial(p)}</div>`;
+  h += f ? `<img class="retrato" src="${urlF(f)}" alt="">` : `<div class="semfoto">${inicial(p)}</div>`;
   h += `<h2>${esc(nome(p))}</h2><div class="vida">${anos(p) || (oc ? "Pessoa possivelmente viva" : "")}</div>`;
   h += state.rel ? htmlV(i) : "";
   if (p.k === "quental:I86") h += `<a class="btn pessoal-lk" href="https://coolio1.github.io/" target="_blank" rel="noopener">Página pessoal ↗</a>`;
@@ -239,7 +240,7 @@ function ficha(i) {
   if (!oc) {
     if (p.nt.length) h += `<h3>Notas</h3>` + p.nt.map((t, n) => `<div class="nota">${esc(t)}${EH_DUVIDA.test(t) ? confBotoes(i, n) : ""}</div>`).join("");
     if (p.mc && p.mc.length) h += `<h3>Nas fontes</h3>` + p.mc.map(([f, t]) => `<div class="nota"><em>${esc(f)}</em><br>${esc(t)}</div>`).join("");
-    if (p.f.length > (f ? 0 : 0)) h += `<h3>Fotografias</h3><div class="galeria">` + p.f.map(x => `<img src="fotos/${x[0]}" title="${esc(x[1])}" alt="${esc(x[1])}" data-g="${x[0]}">`).join("") + `</div>`;
+    if (p.f.length > (f ? 0 : 0)) h += `<h3>Fotografias</h3><div class="galeria">` + p.f.map(x => `<img src="${urlF(x[0])}" title="${esc(x[1])}" alt="${esc(x[1])}" data-g="${x[0]}">`).join("") + `</div>`;
   }
   if (p.t) h += `<div class="nota">Nível T: só consta numa árvore de membro do Geneanet, sem fontes primárias. Tratar como pista, não como facto.</div>`;
   h += `<h3>Fontes</h3>` + p.src.map(s => `<span class="tag">${esc({ quental: "Árvore Quental (MyHeritage)", virginio: "Árvore VirginioPacheco (MyHeritage)" }[s] || s)}</span>`).join("");
@@ -303,7 +304,7 @@ document.addEventListener("click", e => {
   if (e.target.closest(".voltar")) { if (HIST.length) history.back(); return; }
   const ce = e.target.closest(".centrar"); if (ce) { mudarVista("tronco"); irPara(+ce.dataset.p); if (innerWidth <= 760) { $("#ficha").hidden = true; $("main").classList.remove("comficha"); } return; }
   const v = e.target.closest(".verarv"); if (v) { mudarVista("arvore"); irPara(+v.dataset.p); }
-  const g = e.target.closest("[data-g]"); if (g) window.open("fotos/" + g.dataset.g, "_blank");
+  const g = e.target.closest("[data-g]"); if (g) window.open(urlF(g.dataset.g), "_blank");
   if (!e.target.closest(".ferr")) $("#sugestoes").hidden = true;
 });
 const RAMOS = [["Quental", "Q"], ["Oliveira Ferreira", "O"]];
@@ -373,7 +374,7 @@ function desenhar(ajustar) {
     c.appendChild(sv("rect", { x: 0, y: 12, width: 4, height: H - 24, rx: 2, class: "faixa" }));
     const f = foto(p), id = "cl" + (cid++), cy = H / 2;
     const cp = sv("clipPath", { id }); cp.appendChild(sv("circle", { cx: 33, cy, r: 21 })); defs.appendChild(cp);
-    if (f) { c.appendChild(sv("image", { href: "fotos/" + f, x: 12, y: cy - 21, width: 42, height: 42, "clip-path": `url(#${id})`, preserveAspectRatio: "xMidYMin slice" })); }
+    if (f) { c.appendChild(sv("image", { href: urlF(f), x: 12, y: cy - 21, width: 42, height: 42, "clip-path": `url(#${id})`, preserveAspectRatio: "xMidYMin slice" })); }
     else { c.appendChild(sv("circle", { cx: 33, cy, r: 21, class: "ini" })); const t = sv("text", { x: 33, y: cy + 7, "text-anchor": "middle", class: "letra" }); t.textContent = inicial(p); c.appendChild(t); }
     c.appendChild(sv("circle", { cx: 33, cy, r: 21, class: "anel" }));
     const palavras = nome(p).split(/\s+/), l1 = [], l2 = []; let len = 0;
@@ -415,7 +416,7 @@ function zoom(f, cx, cy) { const r = $("#tela").getBoundingClientRect(); cx = cx
 /* ---------- pessoas ---------- */
 function cartaoPessoa(p) {
   const f = foto(p), d = el("div", { class: "pc", "data-p": p.i });
-  d.innerHTML = (f ? `<img class="av" src="fotos/${f}" alt="" loading="lazy" decoding="async">` : `<div class="av ${classe(p)}">${inicial(p)}</div>`) + `<div class="tx"><b>${esc(nome(p))}</b><span>${esc(anos(p))}${!oculto(p) && p.b && p.b.l ? " · " + esc(p.b.l.split(/[-,]/)[0].trim()) : ""}</span></div>`;
+  d.innerHTML = (f ? `<img class="av" src="${urlF(f)}" alt="" loading="lazy" decoding="async">` : `<div class="av ${classe(p)}">${inicial(p)}</div>`) + `<div class="tx"><b>${esc(nome(p))}</b><span>${esc(anos(p))}${!oculto(p) && p.b && p.b.l ? " · " + esc(p.b.l.split(/[-,]/)[0].trim()) : ""}</span></div>`;
   d.onclick = () => ficha(p.i); return d;
 }
 function listaPessoas() {
