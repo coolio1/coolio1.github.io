@@ -7,7 +7,7 @@
 <title>Árvore da família Quental</title>
 <link rel="stylesheet" href="fonts.css?v=18473283">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=8850fc5f">
+<link rel="stylesheet" href="style.css?v=c79a389b">
 </head>
 <body>
 <header>
@@ -63,7 +63,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <div id="cad"><form id="cadf"><h2>Família Quental</h2><p>Acesso reservado à família.</p><input id="cadp" type="password" placeholder="Palavra-passe" autocomplete="current-password" autofocus><button>Entrar</button><small id="cade"></small></form></div>
 <style>#cad{position:fixed;inset:0;z-index:99;background:#e2edf5;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}#cadf{background:#fff;padding:34px 38px;border-radius:14px;box-shadow:0 8px 30px #0a3a6340;max-width:340px;text-align:center}#cadf h2{margin:0 0 6px;color:#0a3a63}#cadf p{margin:0 0 18px;color:#555}#cadf input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #9bb;border-radius:8px;font-size:16px}#cadf button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:8px;background:#0b6fb8;color:#fff;font-size:16px;cursor:pointer}#cade{display:block;margin-top:10px;color:#c0392b;min-height:1em}</style>
-<script src="data.enc.js?v=79acf862"></script>
+<script src="data.enc.js?v=90095e1a"></script>
 <script>
 (() => {  // tudo local: não colidir com os nomes de app.js
 const E = window.DATAENC, b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), el = id => document.getElementById(id);
@@ -87,7 +87,7 @@ async function abrir(k) {
       window.FOTOS[n] = URL.createObjectURL(new Blob([c], { type: "image/jpeg" }));
     } catch (x) { console.warn("fotografia", n, x); }
   }));
-  const a = document.createElement("script"); a.src = "app.js?v=f921e8af"; document.body.appendChild(a);
+  const a = document.createElement("script"); a.src = "app.js?v=629abe78"; document.body.appendChild(a);
   el("cad").remove();
 }
 el("cadf").onsubmit = async e => {

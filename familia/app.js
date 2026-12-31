@@ -26,7 +26,7 @@ function anos(p) {
 const inicial = p => (nome(p).match(/\p{L}/u) || ["?"])[0].toUpperCase();
 const classe = p => p.s === "M" ? "m" : p.s === "F" ? "f" : "x";
 const urlF = f => (window.FOTOS || {})[f] || "fotos/" + f;  // no site online as fotografias vêm decifradas
-const foto = p => { const f = !oculto(p) && p.f.find(x => x.length < 3); return f ? f[0] : null; };  // casas e grupos não servem de retrato
+const foto = p => (!oculto(p) && p.r) || null;  // o retrato é só a cara; as fotografias inteiras ficam na galeria
 const apelido = p => { const t = (p.n || "").split(/\s+/).filter(w => w.length > 2 && !/^(de|da|do|dos|das|e)$/i.test(w)); return t.length ? t[t.length - 1] : ""; };
 
 /* ---------- relação de parentesco com os pais de Nuno ---------- */
